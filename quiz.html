@@ -1190,7 +1190,8 @@ function renderQuestion() {
     setImgSrc(imgEl, q.image);
     imgWrap.classList.add('has-image');
   } else {
-    imgEl.src = '';
+    imgEl.onerror = null;
+    imgEl.removeAttribute('src');
     imgEl.style.visibility = 'visible';
     imgWrap.classList.remove('has-image');
   }
@@ -1210,8 +1211,11 @@ function renderQuestion() {
       var btn = document.createElement('button');
       btn.className = 'q-answer image-answer';
       var img = document.createElement('img');
-      if (ans.image) { setImgSrc(img, ans.image); } else { img.src = ''; }
-      img.alt = ans.caption || ans.text || '';
+      /* The visible caption labels the choice. Each path names its exact artwork. */
+      img.alt = '';
+      img.onerror = function() { img.hidden = true; };
+      if (ans.image) img.src = ans.image;
+      else img.hidden = true;
       var cap = document.createElement('div');
       cap.className = 'q-answer-caption';
       cap.textContent = ans.caption || ans.text || letters[i];
