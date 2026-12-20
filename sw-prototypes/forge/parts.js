@@ -44,12 +44,9 @@ function extraHardware({T,mesh,band,profile,ribs,radial,block,stud,screw,rail,
       band(g,4.53,.19,.54,trim);
       band(g,4.409,.035,.59,graphite);
       if(i===3)band(g,3.97,.102,1.04,trim,.035,.53);
-      const count=[2,2,3,6,2][i];
-      around(count,a=>{
-        const holder=radial(g,3.99,a,.54);
-        holder.rotation.y=[0,-.4,.32,0,.77][i];
-        const length=[.91,.79,.66,.49,1.07][i];
-        const radius=[.205,.27,.154,.105,.163][i];
+      for(const {angle,tilt,length,radius} of guardLayouts[i]){
+        const holder=radial(g,3.99,angle,.54);
+        holder.rotation.y=tilt;
         const shaft=new T.Group();
         shaft.rotation.y=-Math.PI/2;
         holder.add(shaft);
@@ -60,7 +57,7 @@ function extraHardware({T,mesh,band,profile,ribs,radial,block,stud,screw,rail,
         band(shaft,length-.018,.08,radius+.04,dark);
         band(shaft,length+.037,.035,radius*.72,indicator);
         if(i===1)ribs(shaft,.28,.3,.32,4,copper);
-      },Math.PI/2);
+      }
       stud(g,4,0,.584,.16,dark,.066);
       stud(g,4,0,.627,.097,indicator);
     } else if(n<10){

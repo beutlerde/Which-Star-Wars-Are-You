@@ -20,7 +20,7 @@ button{
 button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
 button:active{filter:brightness(.8)}
 #carried{position:fixed;pointer-events:none;width:120px;height:94px;object-fit:contain;z-index:5;transform:translate(-50%,-68%);filter:drop-shadow(0 0 10px #55ceff85)}
-#carried.gem{mix-blend-mode:screen}
+.gem.unprocessed{mix-blend-mode:screen}
 #studio.receiving:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 48px #5ad9ff32}
 #studio.receiving .rotate-hint{color:var(--ice)}
 button:disabled{opacity:.38;cursor:default}
@@ -96,7 +96,7 @@ h1,h2{font:700 clamp(18px,1.65vw,28px) Orbitron,sans-serif;text-transform:upperc
 .part .tick svg{width:18px;height:18px}
 .part[aria-pressed=true] .tick{display:block}
 .part img{width:89%;height:70%;object-fit:contain;pointer-events:none}
-.part .gem{height:64%;mix-blend-mode:screen}
+.part .gem{height:64%}
 .part-name{letter-spacing:.035em;margin-top:6px;font-size:clamp(16px,1.22vw,20px);line-height:1.12}
 .part[aria-pressed=true] .part-name{color:var(--ice)}
 .actions{display:grid;grid-template-rows:1.1fr 1fr;gap:14px;padding:6px 0 6px clamp(18px,2.3vw,42px);border-left:1px solid var(--line)}
@@ -119,7 +119,7 @@ dialog .primary{width:100%;height:48px;font-size:14px}
 #message:empty{display:none}
 .saved-row{display:flex;align-items:center;border-top:1px solid var(--line);gap:12px;padding:12px 0}
 .saved-row>button:first-child{flex:1;justify-content:flex-start;min-width:0;white-space:normal;text-align:left;overflow-wrap:anywhere}
-.saved-row img{width:48px;height:48px;object-fit:contain;mix-blend-mode:screen}
+.saved-row img{width:48px;height:48px;object-fit:contain}
 .saved-row small{display:block;font-size:14px;color:#a5b0bf;margin-top:3px}
 .saved-row .outline{height:36px;padding:0 10px;color:#f6aa96}
 #notice{position:fixed;top:14%;left:50%;transform:translateX(-50%);border:1px solid var(--line);border-radius:8px;padding:10px 18px;background:#0a1722f5;overflow-wrap:anywhere;pointer-events:none}
@@ -222,17 +222,6 @@ dialog .primary{width:100%;height:48px;font-size:14px}
 #range{font-size:16px;letter-spacing:.04em;min-width:86px;text-align:center;font-variant-numeric:tabular-nums}
 #browse{width:auto;padding:0 15px;margin-left:6px;gap:8px;color:var(--ice);border-radius:7px}
 .pager button:hover{border-color:var(--ice);background:#122534}
-.faceted{
-  display:block;aspect-ratio:1;flex:none;position:relative;
-  background:var(--spectrum),var(--facets) center/contain no-repeat #000;
-  background-blend-mode:multiply,normal;mix-blend-mode:screen;filter:brightness(1.34) saturate(1.28);
-}
-.faceted:after{
-  content:"";position:absolute;inset:0;background:var(--facets) center/contain no-repeat;
-  mix-blend-mode:screen;filter:brightness(.59) contrast(8);opacity:.65;
-}
-#carried.faceted{width:94px}
-.saved-row .faceted{width:48px}
 #gallery{width:min(1020px,95vw);padding:22px;max-height:91dvh;overflow:hidden}
 #gallery[open]{display:flex;flex-direction:column}
 #gallery .dialog-heading{margin-bottom:16px}
@@ -301,4 +290,124 @@ dialog .primary{width:100%;height:48px;font-size:14px}
   .tray{margin-top:6px}
   .part{height:73px}
   .deck-inner{padding-bottom:6px}
+}
+
+/* Keep the model, ignition and save controls visible while painting. */
+#colors{
+  width:auto;gap:8px;padding:0 14px;margin-right:10px;letter-spacing:.025em;
+  border-radius:7px;border-color:#688498aa;background:#07101bd9;
+}
+#colors[aria-expanded=true],#colors.tinted{color:var(--ice);border-color:var(--ice)}
+.wheel,#custom-chip .chip{
+  background:conic-gradient(#ff566a,#ffcc56,#4ce89e,#47dafa,#3465f9,#ed65ff,#ff566a);
+}
+.wheel{display:inline-block;width:18px;height:18px;border-radius:50%;position:relative}
+.wheel:after{content:'';position:absolute;inset:5px;background:#0e1825;border-radius:50%}
+#paint-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  height:clamp(63px,8.5vh,92px);border-bottom:1px solid var(--line);
+}
+#zones{display:flex;height:100%;padding-right:14px;gap:clamp(21px,4vw,75px)}
+#zones button{position:relative;color:#b3c1cf;gap:9px;padding:0 6px;font-size:17px;letter-spacing:.035em}
+#zones [aria-pressed=true]{color:var(--ice);box-shadow:inset 0 -2px var(--ice)}
+#zones .tinted:after{
+  content:'';width:12px;height:12px;position:absolute;right:-12px;top:calc(50% - 6px);
+  background:var(--dot);border-radius:50%;border:1px solid #fffa;
+}
+#done-paint{height:39px;padding:0 15px;border-color:#7ae2ff99;color:var(--ice)}
+#done-paint svg{width:17px}
+#paint-options{display:flex;flex-direction:column;gap:8px;min-width:0;height:clamp(123px,min(11.35vw,18.6vh),190px)}
+.paint-heading{display:flex;align-items:center;justify-content:space-between;min-height:26px;letter-spacing:.03em}
+#color-label{color:#e7f6ff}
+#reset-paint{font-size:15px;color:var(--ice);height:100%;letter-spacing:.025em}
+#swatches{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;flex:1}
+#swatches button,#custom-chip{
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;
+  padding:0 clamp(6px,.72vw,14px);background:#121c28;cursor:pointer;position:relative;
+  border:1px solid #2e4052;border-radius:8px;font-size:16px;
+}
+#swatches button[aria-pressed=true],#custom-chip.chosen{
+  color:var(--ice);background:#193243;border:1px solid var(--ice);box-shadow:0 0 12px #279cd729;
+}
+.chip{
+  width:clamp(23px,2.17vw,35px);aspect-ratio:1;border-radius:50%;flex:none;
+  display:grid;place-items:center;background:linear-gradient(155deg,#ffffff66,transparent 48%,#0002 95%),var(--paint);
+  box-shadow:inset 0 0 0 1px #ffffff52,inset 0 -3px 5px #0002;
+}
+.chip svg{height:17px;width:17px;opacity:0}
+[aria-pressed=true] .chip svg,#custom-chip svg{opacity:1}
+.chip.original{background:linear-gradient(135deg,#a6b8c9 0%,#f1f8ff 34%,#8694a5 43%,#293a4a 56%,#596f85 88%)}
+#custom-chip{overflow:hidden}
+#custom-chip .chip{color:#071928}
+#custom-chip.chosen .chip{background:var(--custom);color:white}
+#custom-chip.chosen svg{filter:drop-shadow(0 0 3px black)}
+#custom-color{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#custom-chip:focus-within{outline:2px solid var(--ice);outline-offset:2px}
+.saved-colors{display:flex;gap:5px;margin-top:6px}
+.saved-colors span{display:block;width:13px;height:13px;border-radius:50%;border:1px solid #ffffff80}
+@media(hover:hover){
+  #colors:hover,#zones button:hover,#swatches button:hover,#custom-chip:hover{color:white;border-color:#82deff}
+}
+@media(max-width:1130px){
+  #swatches button,#custom-chip{font-size:14px;gap:6px;padding:0 5px}
+  #swatches{gap:5px}
+}
+@media(max-width:1000px){
+  #paint-options{height:112px;gap:4px}
+  #zones{gap:18px}
+  #zones button{font-size:15px;gap:6px}
+}
+@media(max-width:941px){
+  #swatches button,#custom-chip{justify-content:center;padding:0}
+  .color-name{display:none}
+  .chip{width:28px}
+}
+@media(max-width:790px) and (orientation:portrait), (max-width:559px){
+  #colors{gap:6px;padding:0 10px;margin-right:4px;font-size:14px}
+  .rotate-hint{position:static;transform:none}
+  #paint-bar{height:61px;gap:8px}
+  #zones{gap:0;flex:1;margin-left:-7px;padding-right:0}
+  #zones button{font-size:13px;flex:1;gap:5px;flex-direction:column;letter-spacing:0;padding:0}
+  #zones .tinted:after{top:9px;left:calc(50% + 9px);width:9px;height:9px}
+  #done-paint{height:35px;font-size:14px;padding:0 10px;gap:3px}
+  #done-paint svg{width:13px}
+  #paint-options{height:calc(2 * clamp(74px,min(24vw,11.6vh),125px) + 58px);gap:0}
+  .paint-heading{height:50px;font-size:16px}
+  #reset-paint{font-size:14px}
+  #swatches{gap:6px;padding:0 0 5px}
+  #swatches button,#custom-chip{gap:4px;flex-direction:column;border-radius:7px}
+  .chip{width:min(8.2vw,43px)}
+  .color-name{display:inline;font-size:clamp(11px,2.95vw,14px)}
+}
+@media(max-width:390px){
+  #swatches{gap:3px}
+  .rotate-hint svg{display:none}
+  #colors{margin-right:1px;padding:0 7px}
+}
+@media(max-width:353px){
+  .color-name{font-size:10px}
+  #done-paint svg{display:none}
+  #zones button{font-size:12px}
+  #colors{padding:0 6px}
+  .shuffle,.rotate-hint{font-size:12px;letter-spacing:0}
+}
+@media(max-height:560px) and (min-width:560px) and (orientation:landscape){
+  #paint-bar{height:42px}
+  #paint-options{height:82px;gap:2px}
+  .paint-heading{min-height:20px;font-size:14px}
+  #swatches{gap:4px}
+  #done-paint,#colors{height:32px;margin-right:0;padding:0 10px}
+  #zones button{font-size:13px}
+  #zones svg{width:16px}
+  #zones{gap:12px;padding-right:8px}
+  #zones .tinted:after{right:-7px;width:9px;height:9px}
+  .chip{width:22px}
+}
+@media(max-width:800px) and (min-width:560px) and (orientation:landscape){
+  .rotate-hint{position:static;transform:none}
+  #zones svg{display:none}
+  #zones button{padding:0 4px}
+  .zoom{gap:5px}
+  #colors{padding:0 8px}
+  #home{margin:0}
 }

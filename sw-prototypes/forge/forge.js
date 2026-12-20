@@ -262,26 +262,67 @@ $('options').onkeydown=e=>{
   $('options').firstElementChild.focus();
 };
 
-// The same crystal palette drives the card, the miniature in My sabers,
-// the chamber lights and the blade shader.
-document.documentElement.style.setProperty('--facets','url("'+asset('art/kyber-5.webp')+'")');
-function artwork(category,i){
-  if(category==='crystal'&&i>=6){
-    const gem=document.createElement('span');
-    gem.className='gem faceted';
-    let colors=crystals[i].slice(2);
-    if(darkCore(i))colors=['#e0f4ff','#2a2056','#12072a','#8e9ad8'];
-    if(colors.length===1)colors.push(colors[0]);
-    // The tip and base fall inside the edges of the square texture.
-    const stops=colors.map((color,j)=>color+' '+(15+70*j/(colors.length-1))+'%');
-    gem.style.setProperty('--spectrum','linear-gradient(34deg,'+stops.join(',')+')');
-    return gem;
+// Draw the same transparent sprite everywhere, including a drag in progress.
+// The artwork encodes brightness over black. Move it into alpha so even a
+// composited, scrolling iOS dialog needs no filters or backdrop blending.
+const gemSources=new Map(),gemSprites=new Map();
+function crystalSprite(index){
+  if(gemSprites.has(index))return gemSprites.get(index);
+  const source=index<6?index:0;
+  if(!gemSources.has(source)){
+    const image=new Image();
+    image.src=asset('art/kyber-'+source+'.webp');
+    gemSources.set(source,image.decode().then(()=>image));
   }
+  const sprite=gemSources.get(source).then(texture=>{
+    const size=224;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=size;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(texture,0,0,size,size);
+    const pixels=ctx.getImageData(0,0,size,size);
+    const rgba=pixels.data;
+    const colors=darkCore(index)?['#dceaff','#514689','#3b375b','#b0bdff']:crystals[index].slice(2);
+    const stops=colors.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
+    for(let p=0;p<rgba.length;p+=4){
+      const r=rgba[p],g=rgba[p+1],b=rgba[p+2];
+      const light=Math.max(r,g,b);
+      if(light<=10){rgba[p+3]=0;continue}
+      const alpha=light/255;
+      if(index<6){
+        for(let k=0;k<3;k++)rgba[p+k]/=alpha;
+      }else{
+        // Project the color stops along the long axis of the crystal.
+        const x=(p/4%size)/size,y=Math.floor(p/4/size)/size;
+        const t=clamp(.52*(x-.5)+.88*(.5-y)+.5,0,1)*(stops.length-1);
+        const a=Math.floor(t),next=Math.min(stops.length-1,a+1);
+        // Preserve the cut stone's white glints and translucent midtones.
+        const glint=Math.min(1,(r*.86+g*.14)/light);
+        for(let k=0;k<3;k++){
+          const tint=stops[a][k]+(stops[next][k]-stops[a][k])*(t-a);
+          rgba[p+k]=tint+(255-tint)*glint;
+        }
+      }
+      rgba[p+3]=light;
+    }
+    ctx.putImageData(pixels,0,0);
+    return canvas.toDataURL();
+  });
+  gemSprites.set(index,sprite);
+  return sprite;
+}
+function artwork(category,i){
   const image=document.createElement('img');
   image.alt='';
   image.draggable=false;
-  if(category==='crystal')image.className='gem';
-  image.src=asset('art/'+(category==='crystal'?'kyber':category)+'-'+i+'.webp');
+  if(category==='crystal'){
+    image.className='gem';
+    crystalSprite(i).then(src=>image.src=src).catch(()=>{
+      // A local folder opened with file:// can deny canvas pixel access.
+      image.classList.add('unprocessed');
+      image.src=asset('art/kyber-'+(i<6?i:5)+'.webp');
+    });
+  }else image.src=asset('art/'+category+'-'+i+'.webp');
   return image;
 }
 function makeOption(category,i,expanded){
@@ -354,6 +395,7 @@ let swapStart=-Infinity, frame=0, last=0;
 function select(next,component){
   const changed=next.crystal!==build.crystal;
   build=next;
+  syncPaint();
   if(changed && power)setHum();
   if(build[tab]<first||build[tab]>=first+slots){
     revealSelected();
@@ -378,6 +420,7 @@ function select(next,component){
 $('randomize').onclick=()=>{
   const next={};
   for(const key of categories)next[key]=Math.floor(Math.random()*(catalog[key].length-1));
+  if(build.paint)next.paint=build.paint;
   home();select(next,'all');
 };
 $('ignite').onclick=()=>{
@@ -396,6 +439,87 @@ $('ignite').onclick=()=>{
   invalidate();
 };
 
+// Paint is stored separately from the six original part indices. Changing
+// a shape keeps its paint. Returning to Original follows Finish again.
+let paintZone='grip';
+const paintKeys=Object.keys(paintZones);
+function setPaintZone(key){
+  paintZone=key;
+  syncPaint();
+}
+function setPaint(color,clearAll=false){
+  const paint=clearAll?{}:{...build.paint};
+  if(color)paint[paintZone]=color;
+  else delete paint[paintZone];
+  const next={...build};
+  if(Object.keys(paint).length)next.paint=paint;
+  else delete next.paint;
+  build=next;
+  model.update(build);
+  syncPaint();
+  invalidate();
+}
+function syncPaint(){
+  for(const button of $('zones').children){
+    const name=button.dataset.zone;
+    const active=paintZone===name;
+    button.setAttribute('aria-pressed',active);
+    button.style.setProperty('--dot',build.paint?.[name]||'transparent');
+    button.classList.toggle('tinted',!!build.paint?.[name]);
+  }
+  const color=build.paint?.[paintZone]||null;
+  const preset=swatches.findIndex(([,hex])=>hex===color);
+  const label=preset===-1?color.toUpperCase():swatches[preset][0];
+  $('color-label').textContent=paintZones[paintZone]+' · '+label;
+  $('reset-paint').disabled=!build.paint;
+  for(const [i,button] of Array.from($('swatches').children).entries()){
+    if(button.tagName==='BUTTON')button.setAttribute('aria-pressed',preset===i);
+  }
+  $('custom-chip').classList.toggle('chosen',preset===-1);
+  $('custom-chip').style.setProperty('--custom',preset===-1?color:'');
+  $('custom-color').value=color||palette[build.crystal];
+  $('colors').classList.toggle('tinted',!!build.paint);
+}
+function openPaint(open){
+  if(open&&paintKeys.includes(tab))paintZone=tab;
+  $('colors').setAttribute('aria-expanded',open);
+  $('parts-bar').hidden=$('options').hidden=open;
+  $('paint-bar').hidden=$('paint-options').hidden=!open;
+  if(open)syncPaint();
+  else $('colors').focus({preventScroll:true});
+}
+$('colors').onclick=()=>openPaint($('paint-bar').hidden);
+$('done-paint').onclick=()=>openPaint(false);
+$('reset-paint').onclick=()=>setPaint(null,true);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('paint-bar').hidden&&!$('drawer').open)openPaint(false);
+});
+for(const key of paintKeys){
+  const button=document.createElement('button');
+  button.dataset.zone=key;
+  button.innerHTML=icon(key==='trim'?'finish':key)+'<span>'+paintZones[key]+'</span>';
+  button.onclick=()=>setPaintZone(key);
+  $('zones').append(button);
+}
+for(const [name,hex] of swatches){
+  const button=document.createElement('button');
+  button.title=name;
+  button.setAttribute('aria-label',name);
+  const disc=document.createElement('span');
+  disc.className='chip'+(hex?'':' original');
+  if(hex)disc.style.setProperty('--paint',hex);
+  disc.innerHTML=icon('tick');
+  if(['Gold','Lime','Aqua','White','Steel'].includes(name))disc.style.color='#041624';
+  const label=document.createElement('span');
+  label.className='color-name';label.textContent=name;
+  button.append(disc,label);
+  button.onclick=()=>{setPaint(hex);tone(332,594,.11,.048)};
+  $('swatches').insertBefore(button,$('custom-chip'));
+}
+$('custom-color').oninput=e=>setPaint(e.target.value);
+$('custom-color').onchange=e=>setPaint(e.target.value);
+syncPaint();
+
 const dialog=$('drawer');
 dialog.setAttribute('aria-labelledby','dialog-title');
 function openDialog(save){
@@ -409,7 +533,12 @@ function readCollection(){
   const parsed=JSON.parse(localStorage.getItem(libraryKey)||'[]');
   if(!Array.isArray(parsed))throw Error('Unavailable collection');
   return parsed.filter(s=>typeof s?.name==='string' && categories.every(k=>
-    Number.isInteger(s.build?.[k]) && s.build[k]>=0 && s.build[k]<catalog[k].length-1));
+    Number.isInteger(s.build?.[k]) && s.build[k]>=0 && s.build[k]<catalog[k].length-1)).map(item=>{
+    const paint=validPaint(item.build.paint);
+    if(Object.keys(paint).length)item.build.paint=paint;
+    else delete item.build.paint;
+    return item;
+  });
 }
 function writeCollection(rows) {
   try{localStorage.setItem(libraryKey,JSON.stringify(rows));return true}
@@ -453,7 +582,19 @@ function showCollection() {
     const desc=document.createElement('span');desc.textContent=item.name;
     const sub=document.createElement('small');
     sub.textContent=['crystal','emitter','finish'].map(k=>catalog[k][item.build[k]+1]).join(' · ');
-    desc.append(sub);load.append(img,desc);
+    desc.append(sub);
+    if(item.build.paint){
+      const colors=document.createElement('span');
+      colors.className='saved-colors';
+      for(const [zone,hex] of Object.entries(item.build.paint)){
+        const dot=document.createElement('span');
+        dot.style.backgroundColor=hex;
+        dot.title=paintZones[zone]+' '+hex;
+        colors.append(dot);
+      }
+      desc.append(colors);
+    }
+    load.append(img,desc);
     load.onclick=()=>{dialog.close();home();select({...item.build},'all');};
     const remove=document.createElement('button');
     remove.className='round';remove.innerHTML=icon('trash');remove.setAttribute('aria-label','Delete '+item.name);

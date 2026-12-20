@@ -73,3 +73,40 @@ const catalog = {
 const categories=Object.keys(catalog);
 const palette=crystals.map(row=>row[2]);
 const darkCore=index=>crystals[index][0]==='Eclipse';
+
+// Optional local overrides. Unpainted parts inherit the global finish.
+const paintZones={emitter:'Emitter',control:'Switch',grip:'Grip',pommel:'Pommel',trim:'Trim'};
+const swatches=[
+  ['Original',null],['Red','#e42a37'],['Orange','#ff741f'],['Gold','#ffbb27'],
+  ['Lime','#a3e632'],['Green','#13ac64'],['Aqua','#13cdda'],
+  ['Blue','#2463ed'],['Violet','#8943ea'],['Pink','#f654a1'],
+  ['White','#f1f6ff'],['Steel','#8698b2'],['Black','#181d25']
+];
+function validPaint(paint){
+  return Object.fromEntries(Object.keys(paintZones)
+    .filter(key=>typeof paint?.[key]==='string' && /^#[0-9a-f]{6}$/i.test(paint[key]))
+    .map(key=>[key,paint[key].toLowerCase()]));
+}
+
+// The same port orientation drives the physical tubes, 3D beams and side view.
+// Positions use the hilt's local coordinates, with the main blade along +X.
+const guardLayouts=[
+  // Outlets, angle toward the tip, tube length, radius, blade length
+  [2,  0,   .91, .205, 2.32], // Crossbar
+  [2, -.40, .79, .270, 2.08], // Gauntlet
+  [3,  .32, .66, .154, 1.82], // Trident
+  [6,  0,   .49, .105, 1.32], // Halo
+  [2,  .77,1.07, .163, 2.48]  // Wing
+].map(([count,tilt,length,radius,reach])=>Array.from({length:count},(_,i)=>{
+  const angle=Math.PI/2+i*2*Math.PI/count;
+  const sin=Math.sin(angle),cos=Math.cos(angle);
+  const dx=Math.sin(tilt),dy=sin*Math.cos(tilt),dz=cos*Math.cos(tilt);
+  const mouth=length+.04;
+  return {angle,tilt,length,radius,reach,dx,dy,dz,
+    x:3.99+mouth*dx,y:.54*sin+mouth*dy,z:.54*cos+mouth*dz};
+}));
+const portsFor=emitter=>guardLayouts[emitter-6]||[];
+function guardExtension(blade){
+  const t=Math.min(1,Math.max(0,(blade-.32)/.56));
+  return t*t*(3-2*t);
+}

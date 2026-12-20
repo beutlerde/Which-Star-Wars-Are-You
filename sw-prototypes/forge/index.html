@@ -25,6 +25,7 @@
         <button class="shuffle" id="randomize" title="Randomize all parts"><span data-icon="shuffle"></span>Randomize</button>
         <span class="rotate-hint"><span data-icon="orbit"></span><span id="hint">Drag to rotate</span></span>
         <div class="zoom">
+          <button id="colors" aria-controls="paint-bar paint-options" aria-expanded="false"><span class="wheel" aria-hidden="true"></span>Colors</button>
           <button id="out" title="Zoom out" aria-label="Zoom out" data-icon="minus"></button>
           <button id="in" title="Zoom in" aria-label="Zoom in" data-icon="plus"></button>
           <button id="home" title="Reset view" aria-label="Reset view" data-icon="focus"></button>
@@ -33,7 +34,7 @@
     </section>
     <section class="deck" aria-label="Build your lightsaber">
       <div class="deck-inner">
-        <div class="selection-bar">
+        <div class="selection-bar" id="parts-bar">
           <div id="tabs" role="tablist" aria-label="Saber components"></div>
           <div class="pager" role="group" aria-label="Browse parts">
             <button id="previous" aria-label="Previous parts" data-icon="previous"></button>
@@ -42,8 +43,25 @@
             <button id="browse" aria-haspopup="dialog"><span data-icon="grid"></span>View all</button>
           </div>
         </div>
+        <div id="paint-bar" hidden>
+          <div id="zones" role="group" aria-label="Part to color"></div>
+          <button id="done-paint" class="outline"><span data-icon="tick"></span>Done</button>
+        </div>
         <div class="tray">
           <div id="options" role="tabpanel"></div>
+          <div id="paint-options" hidden>
+            <div class="paint-heading">
+              <span id="color-label" role="status"></span>
+              <button id="reset-paint">Reset all colors</button>
+            </div>
+            <div id="swatches" role="group" aria-label="Part color">
+              <label id="custom-chip" title="Custom color">
+                <span class="chip" data-icon="plus"></span>
+                <span class="color-name">Custom</span>
+                <input id="custom-color" type="color" aria-label="Custom color">
+              </label>
+            </div>
+          </div>
           <div class="actions">
             <button id="ignite" class="primary" aria-pressed="false"><span data-icon="power"></span><span id="igniteText">Ignite</span></button>
             <button id="save" class="outline"><span data-icon="save"></span>Save saber</button>
