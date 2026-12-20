@@ -212,3 +212,93 @@ dialog .primary{width:100%;height:48px;font-size:14px}
   .part .tick svg{width:12px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* The six-card tray stays within reach while the full catalog scrolls separately. */
+.selection-bar{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line)}
+#tabs{border:0;gap:clamp(14px,3vw,62px)}
+.pager{display:flex;align-items:center;gap:8px;color:#d8e6f6}
+.pager button{width:38px;height:38px;border:1px solid var(--line);border-radius:50%}
+.pager svg{width:18px;height:18px}
+#range{font-size:16px;letter-spacing:.04em;min-width:86px;text-align:center;font-variant-numeric:tabular-nums}
+#browse{width:auto;padding:0 15px;margin-left:6px;gap:8px;color:var(--ice);border-radius:7px}
+.pager button:hover{border-color:var(--ice);background:#122534}
+.faceted{
+  display:block;aspect-ratio:1;flex:none;position:relative;
+  background:var(--spectrum),var(--facets) center/contain no-repeat #000;
+  background-blend-mode:multiply,normal;mix-blend-mode:screen;filter:brightness(1.34) saturate(1.28);
+}
+.faceted:after{
+  content:"";position:absolute;inset:0;background:var(--facets) center/contain no-repeat;
+  mix-blend-mode:screen;filter:brightness(.59) contrast(8);opacity:.65;
+}
+#carried.faceted{width:94px}
+.saved-row .faceted{width:48px}
+#gallery{width:min(1020px,95vw);padding:22px;max-height:91dvh;overflow:hidden}
+#gallery[open]{display:flex;flex-direction:column}
+#gallery .dialog-heading{margin-bottom:16px}
+#gallery-close{margin-left:auto}
+#count{color:#a4b7ca}
+#grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:5px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#35576d transparent}
+#grid .part{height:clamp(96px,14.6vh,140px);touch-action:pan-y}
+#grid .part-name{font-size:16px}
+@media(max-width:1250px){
+  #tabs{flex:1;justify-content:space-between;gap:7px}
+  #tabs button{font-size:14px;letter-spacing:.05em;gap:6px}
+  .pager{gap:5px}
+  #range{font-size:15px;min-width:73px}
+  #browse{padding:0 9px;margin-left:2px}
+}
+@media(min-width:791px) and (max-width:1040px), (min-width:560px) and (max-width:790px) and (orientation:landscape){
+  #tabs button{flex-direction:column;gap:3px;text-transform:none;letter-spacing:0;font-size:13px;padding:0 1px}
+  .selection-bar{gap:12px}
+  .pager button{width:34px;height:34px}
+  #browse{font-size:14px;gap:5px}
+  #range{font-size:14px;min-width:68px}
+  .part-name{font-size:14px;letter-spacing:0}
+  #tabs svg{width:19px;height:19px}
+}
+@media(max-width:790px) and (orientation:portrait), (max-width:559px){
+  .selection-bar{display:block;border:0;margin:0 -9px}
+  #tabs{margin:0;gap:0;border-bottom:1px solid var(--line);height:61px}
+  #tabs button{font-size:clamp(12px,2.45vw,15px);letter-spacing:0}
+  .pager{height:50px;gap:6px;margin:0 9px}
+  .pager button{height:36px;width:36px}
+  #range{font-size:16px;min-width:86px}
+  #browse{margin-left:auto;font-size:16px}
+  .tray{margin-top:0;gap:12px}
+  .part{height:clamp(74px,min(24vw,11.6vh),125px)}
+  #gallery{padding:12px}
+  #gallery .dialog-heading{margin:0 2px 10px;gap:10px}
+  #gallery h2{font-size:14px}
+  #count{font-size:14px}
+  #grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  #grid .part-name{font-size:14px}
+}
+@media(max-height:560px) and (orientation:landscape) and (min-width:560px){
+  #tabs button{flex-direction:row;font-size:12px}
+  #tabs svg{width:15px}
+  .pager button{width:31px;height:31px}
+  #grid .part-name{font-size:13px}
+}
+@media(min-width:560px) and (max-width:805px) and (orientation:landscape){
+  #tabs svg,#browse span{display:none}
+  #tabs{gap:1px}
+  #tabs button{font-size:12px}
+  .part-name{font-size:12px;letter-spacing:-.02em}
+  #range{min-width:59px;font-size:12px}
+  #grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .pager{gap:3px}
+  #browse{padding:0 5px;font-size:13px}
+}
+@media(min-width:940px){
+  #gallery{width:min(1180px,95vw)}
+  #grid{grid-template-columns:repeat(8,minmax(0,1fr))}
+  #grid .part{height:clamp(98px,calc((91dvh - 148px)/4),156px)}
+}
+@media(max-height:349px) and (min-width:560px){
+  main{min-height:310px}
+  .view-tools{bottom:0}
+  .tray{margin-top:6px}
+  .part{height:73px}
+  .deck-inner{padding-bottom:6px}
+}

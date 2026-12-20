@@ -1,6 +1,9 @@
 function asset(path){return path}
 const $ = id => document.getElementById(id);
 const icons = {
+  previous:'<path d="m15 5-7 7 7 7"/>',
+  next:'<path d="m9 5 7 7-7 7"/>',
+  grid:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
   crest:'<path fill="currentColor" stroke="none" d="m12 0 1 4-1 12-1-12ZM2 4l5 5 3 7-5-4Zm20 0-5 5-3 7 5-4ZM.8 10l5 5 5 3 1.2 5-7-5zm22.4 0-5 5-5 3-1.2 5 7-5Z"/><path d="M8.5 5.8h7" stroke-width="1"/>',
   sound:'<path d="m11 4-6 5H2v6h3l6 5zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>',
   mute:'<path d="m11 4-6 5H2v6h3l6 5zM16 9l6 6m0-6-6 6"/>',
@@ -27,16 +30,6 @@ function icon(name) {
 $('crest').innerHTML=icon('crest');
 document.querySelectorAll('[data-icon]').forEach(node=>node.innerHTML=icon(node.dataset.icon));
 
-const catalog = {
-  crystal: ['Kyber crystal','Blue','Green','Purple','Yellow','Red','White'],
-  emitter: ['Emitter','Sentinel','Turbine','Spire','Vanguard','Talon','Beacon'],
-  control: ['Switch','Classic','Slider','Dual','Halo','Matrix','Dial'],
-  grip: ['Grip','Ranger','Ridged','Slotted','Leather','Ivory','Circuit'],
-  pommel: ['Pommel','Pulse','Vented','Bastion','Flare','Reactor','Ion'],
-  finish: ['Finish','Silver','Gunmetal','Copper','Gold','Ceramic','Obsidian']
-};
-const categories=Object.keys(catalog);
-const palette=['#33b6ff','#32ec77','#bb6dff','#ffc92a','#ff493b','#d9eeff'];
 const viewCanvas=$('view');
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const libraryKey='sw_forge_collection_v1';
@@ -92,7 +85,7 @@ function setHum() {
   gain.gain.setValueAtTime(0,ctx.currentTime);
   gain.gain.linearRampToValueAtTime(.036,ctx.currentTime+.38);
   gain.connect(ctx.destination);
-  const pitch=[88,98,82,110,73,117][build.crystal];
+  const pitch=crystals[build.crystal][1];
   const notes=[pitch,pitch+2,pitch*2.015].map(hz=>{
     const osc=ctx.createOscillator();
     osc.frequency.value=hz;osc.type='triangle';
@@ -214,8 +207,14 @@ function enableFitting(button,image,category,index){
   }
   button.onpointermove=e=>{
     if(start?.id!==e.pointerId)return;
+    const dx=e.clientX-start.x,dy=e.clientY-start.y;
+    if(!carried && e.pointerType==='touch' && Math.abs(dx)>14 && Math.abs(dx)>1.5*Math.abs(dy)){
+      start.paging=true;
+      dragged=true;
+    }
+    if(start.paging)return;
     if(!carried){
-      if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<9)return;
+      if(Math.hypot(dx,dy)<16)return;
       dragged=true;
       carried=image.cloneNode();
       carried.id='carried';
@@ -228,7 +227,10 @@ function enableFitting(button,image,category,index){
   };
   function end(e){
     if(start?.id!==e.pointerId)return;
-    if(e.type==='pointerup' && carried && overBench(e))fit();
+    if(e.type==='pointerup'){
+      if(carried && overBench(e))fit();
+      else if(start.paging && Math.abs(e.clientX-start.x)>36)pageBy(e.clientX<start.x?1:-1);
+    }
     start=null;carried?.remove();carried=null;
     $('studio').classList.remove('receiving');
     $('hint').textContent='Drag to rotate';
@@ -236,28 +238,95 @@ function enableFitting(button,image,category,index){
   button.onpointerup=button.onpointercancel=button.onlostpointercapture=end;
 }
 
-function renderOptions() {
+// Keep the original large touch targets. Pages overlap by one part so the
+// last page is full, and swiping horizontally leaves upward drags free to fit.
+const slots=6;
+const stride=slots-1;
+let first=0;
+const total=()=>catalog[tab].length-1;
+function revealSelected(){
+  first=Math.floor(Math.max(0,build[tab]-1)/stride)*stride;
+}
+function pageBy(step){
+  const end=total()-slots;
+  first=step<0?(first===0?end:Math.max(0,first-stride)):(first===end?0:Math.min(first+stride,end));
+  renderOptions();
+  tone(370,570,.088,.046);
+}
+$('previous').onclick=()=>pageBy(-1);
+$('next').onclick=()=>pageBy(1);
+$('options').onkeydown=e=>{
+  if(!['PageUp','PageDown'].includes(e.key))return;
+  e.preventDefault();
+  pageBy(e.key==='PageUp'?-1:1);
+  $('options').firstElementChild.focus();
+};
+
+// The same crystal palette drives the card, the miniature in My sabers,
+// the chamber lights and the blade shader.
+document.documentElement.style.setProperty('--facets','url("'+asset('art/kyber-5.webp')+'")');
+function artwork(category,i){
+  if(category==='crystal'&&i>=6){
+    const gem=document.createElement('span');
+    gem.className='gem faceted';
+    let colors=crystals[i].slice(2);
+    if(darkCore(i))colors=['#e0f4ff','#2a2056','#12072a','#8e9ad8'];
+    if(colors.length===1)colors.push(colors[0]);
+    // The tip and base fall inside the edges of the square texture.
+    const stops=colors.map((color,j)=>color+' '+(15+70*j/(colors.length-1))+'%');
+    gem.style.setProperty('--spectrum','linear-gradient(34deg,'+stops.join(',')+')');
+    return gem;
+  }
+  const image=document.createElement('img');
+  image.alt='';
+  image.draggable=false;
+  if(category==='crystal')image.className='gem';
+  image.src=asset('art/'+(category==='crystal'?'kyber':category)+'-'+i+'.webp');
+  return image;
+}
+function makeOption(category,i,expanded){
+  const button=document.createElement('button');
+  button.className='part';
+  button.dataset.index=i;
+  button.style.setProperty('--tint',category==='crystal'?palette[i]:'#829dbc');
+  button.setAttribute('aria-pressed',build[category]===i);
+  const image=artwork(category,i);
+  button.innerHTML='<span class="part-name">'+catalog[category][i+1]+'</span><span class="tick">'+icon('tick')+'</span>';
+  button.prepend(image);
+  if(expanded)button.onclick=()=>{
+    $('gallery').close();
+    select({...build,[category]:i},category);
+  };
+  else enableFitting(button,image,category,i);
+  return button;
+}
+function renderOptions(){
   const options=$('options');
   options.replaceChildren();
   options.setAttribute('aria-labelledby','tab-'+tab);
-  catalog[tab].slice(1).forEach((name,i)=>{
-    const button=document.createElement('button');
-    button.className='part';
-    button.style.setProperty('--tint',tab==='crystal'?palette[i]:'#829dbc');
-    button.setAttribute('aria-pressed',build[tab]===i);
-    const image=document.createElement('img');
-    image.alt='';
-    image.draggable=false;
-    if(tab==='crystal')image.className='gem';
-    image.src=asset('art/'+(tab==='crystal'?'kyber':tab)+'-'+i+'.webp');
-    button.innerHTML='<span class="part-name">'+name+'</span><span class="tick">'+icon('tick')+'</span>';
-    button.prepend(image);
-    enableFitting(button,image,tab,i);
-    options.append(button);
-  });
+  for(let i=first;i<Math.min(first+slots,total());i++)options.append(makeOption(tab,i,false));
+  $('range').textContent=(first+1)+'–'+Math.min(first+slots,total())+' of '+total();
 }
+$('browse').onclick=()=>{
+  const grid=$('grid');
+  $('gallery-title').textContent=catalog[tab][0];
+  $('count').textContent=total()+' choices';
+  grid.replaceChildren();
+  for(let i=0;i<total();i++)grid.append(makeOption(tab,i,true));
+  $('gallery').showModal();
+  grid.scrollTop=0;
+  grid.children[build[tab]].scrollIntoView({block:'nearest'});
+};
+$('gallery-close').onclick=()=>$('gallery').close();
+$('gallery').onclick=e=>{
+  if(e.target!==$('gallery'))return;
+  const rect=e.target.getBoundingClientRect();
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)e.target.close();
+};
+$('gallery').onclose=()=>$('grid').replaceChildren();
 function switchTab(name) {
   tab=name;
+  revealSelected();
   for(const btn of $('tabs').children){
     const selected=btn.id==='tab-'+name;
     btn.setAttribute('aria-selected',selected);
@@ -286,14 +355,19 @@ function select(next,component){
   const changed=next.crystal!==build.crystal;
   build=next;
   if(changed && power)setHum();
-  for(const [i,button] of Array.from($('options').children).entries()){
-    button.setAttribute('aria-pressed',i===build[tab]);
+  if(build[tab]<first||build[tab]>=first+slots){
+    revealSelected();
+    renderOptions();
+  }else{
+    for(const button of $('options').children){
+      button.setAttribute('aria-pressed',Number(button.dataset.index)===build[tab]);
+    }
   }
   document.documentElement.style.setProperty('--energy',palette[build.crystal]);
   model.update(build);
   view.swap=component;
   swapStart=performance.now();
-  if(component==='crystal')tone(554+build.crystal*47,1109+build.crystal*94,.51,.095);
+  if(component==='crystal')tone(crystals[build.crystal][1]*6,crystals[build.crystal][1]*12,.51,.095);
   else {
     tone(205,80,.19,.105,'triangle');
     tone(1240,750,.09,.034);
@@ -375,8 +449,7 @@ function showCollection() {
     const row=document.createElement('div');
     row.className='saved-row';
     const load=document.createElement('button');
-    const img=document.createElement('img');
-    img.src=asset('art/kyber-'+item.build.crystal+'.webp');img.alt='';
+    const img=artwork('crystal',item.build.crystal);
     const desc=document.createElement('span');desc.textContent=item.name;
     const sub=document.createElement('small');
     sub.textContent=['crystal','emitter','finish'].map(k=>catalog[k][item.build[k]+1]).join(' · ');

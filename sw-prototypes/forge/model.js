@@ -93,7 +93,8 @@ function createModel(canvas,context) {
   const indicator = new T.MeshBasicMaterial({color:0x48cfff,toneMapped:false});
   const white = new T.MeshBasicMaterial({color:0xf3feff,toneMapped:false});
   const ruby = metal(0x961a0a,.22,.45);
-  const finishColors = [0xc2ccd4,0x3f4852,0xd59362,0xd3b260,0xe4e1d9,0x202531];
+  const extra=extraHardware({T,mesh,band,profile,ribs,radial,block,stud,screw,rail,
+    silver,trim,dark,graphite,rubber,black,steel,copper,leather,bone,indicator,ruby,white});
   const parts = {};
   function mesh(group,geometry,material,x=0,y=0,z=0) {
     const m = new T.Mesh(geometry,material);
@@ -155,6 +156,7 @@ function createModel(canvas,context) {
     return m;
   }
   function pommel(g,v) {
+    if(v>=6)return extra.pommel(g,v-6);
     band(g,-4.43,1.03,.526,graphite);
     band(g,-4.04,.14,.626,silver);
     band(g,-4.15,.058,.598,trim);
@@ -184,6 +186,7 @@ function createModel(canvas,context) {
     band(g,-5.06,.05,.18,trim);
   }
   function grip(g,v) {
+    if(v>=6)return extra.grip(g,v-6);
     band(g,-2.595,2.78,.522,dark);
     if(v===0) {
       band(g,-2.615,2.66,.536,graphite);
@@ -244,7 +247,8 @@ function createModel(canvas,context) {
     band(g,2.422,.054,.597,trim);
     for(let i=0;i<6;i++) screw(g,2.141,i*Math.PI/3,.545,.033);
     const f=radial(g,1.774,.23,.54);
-    if(v===0||v===3) {
+    if(v>=6)extra.control(f,v-6);
+    else if(v===0||v===3) {
       stud(f,0,0,0,.253,graphite,.096);
       stud(f,0,0,.074,.208,v===0?trim:steel,.106);
       stud(f,0,0,.125,.16,black);
@@ -278,6 +282,7 @@ function createModel(canvas,context) {
     band(g,3.362,.22,.594,silver,.046);
     band(g,3.51,.094,.562,black);
     band(g,3.591,.065,.565,indicator);
+    if(v>=6)return extra.emitter(g,v-6);
     band(g,4.13,1.05,.555,graphite);
     band(g,4.697,.13,.462,steel);
     band(g,4.79,.075,.405,trim);
@@ -373,16 +378,19 @@ function createModel(canvas,context) {
   const core=mesh(crystal,cut,white);
   core.scale.set(.93,.25,.34);
   saber.add(crystal);
-  const ray=mesh(saber,new T.CylinderGeometry(.119,.125,1,24),white);
+  const ray=mesh(saber,new T.CylinderGeometry(.119,.125,1,24),white.clone());
   ray.rotation.z=-Math.PI/2;
   const auraMaterial = new T.ShaderMaterial({
-    uniforms:{tint:{value:new T.Color()}},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+    uniforms:{tints:{value:Array.from({length:7},()=>new T.Color())},bands:{value:0}},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
     vertexShader:'varying vec2 tex; void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec2 tex;uniform vec3 tint;
+    fragmentShader:`varying vec2 tex;uniform vec3 tints[7];uniform float bands;
     void main(){
       float along=max(0.,abs(tex.x-.5)-.43)*14.;
       float radius=length(vec2(along,(tex.y-.5)*2.));
       float strength=exp(-5.*radius)*1.6+exp(-16.*radius)*1.4+exp(-2.9*radius)*.17;
+      float index=clamp((tex.x-.07)/.86,0.,1.)*bands;
+      int i=int(floor(index));
+      vec3 tint=mix(tints[i],tints[min(6,i+1)],fract(index));
       gl_FragColor=vec4(tint,strength*(1.-smoothstep(.5,1.,radius)));
     }`
   });
@@ -409,20 +417,42 @@ function createModel(canvas,context) {
   }
   const glow=halo(0,2.6,.58),tip=halo(4.92,1.32,.42);
   const glow2=halo(0,1.08,.78);
-  const crystalColors=['#18aeff','#30f482','#b670ff','#ffbf20','#ff3431','#e3f6ff'];
-  const constructors={emitter,control,grip,pommel};
-  function update(build) {
-    silver.color.setHex(finishColors[build.finish]);
-    silver.metalness=build.finish===4?.35:.91;
-    trim.color.setHex(build.finish===3?0xb8c4ce:0xd4a96b);
-    const color=new T.Color(crystalColors[build.crystal]);
-    indicator.color.copy(color);
-    mineral.color.copy(color);
+  const facetColors=new T.BufferAttribute(new Float32Array(vertices.length),3);
+  cut.setAttribute('color',facetColors);
+  mineral.vertexColors=true;
+  function setEnergy(index){
+    const colors=crystals[index].slice(2).map(value=>new T.Color(value));
+    const color=colors[0];
+    ray.material.color.setHex(darkCore(index)?0x020615:0xf3feff);
+    const {tints,bands}=auraMaterial.uniforms;
+    bands.value=colors.length-1;
+    colors.forEach((c,i)=>tints.value[i].copy(c).convertLinearToSRGB());
+    const sample=new T.Color();
+    for(let i=0;i<facetColors.count;i++){
+      const t=T.MathUtils.clamp(cut.attributes.position.getX(i)/1.46+.5,0,1)*bands.value;
+      const base=Math.floor(t);
+      sample.copy(colors[base]).lerp(colors[Math.min(base+1,bands.value)],t-base);
+      if(darkCore(index))sample.setHex(0x17152f);
+      facetColors.setXYZ(i,sample.r,sample.g,sample.b);
+    }
+    facetColors.needsUpdate=true;
     mineral.emissive.copy(color);
+    mineral.emissiveIntensity=darkCore(index) ? .018 : (bands.value ? .15 : .45);
+    indicator.color.copy(color);
     point.color.copy(color);
     emitterLight.color.copy(color);
-    auraMaterial.uniforms.tint.value.copy(color).convertLinearToSRGB();
     for(const s of [glow,glow2,tip])s.material.color.copy(color);
+    glow2.material.opacity=darkCore(index) ? .08 : .78;
+    core.visible=!darkCore(index);
+  }
+  const constructors={emitter,control,grip,pommel};
+  function update(build) {
+    const [,body,accent,roughness,metalness]=finishes[build.finish];
+    silver.color.setHex(body);
+    silver.roughness=roughness;
+    silver.metalness=metalness;
+    trim.color.setHex(accent);
+    setEnergy(build.crystal);
     for(const name of ['chamber',...Object.keys(constructors)]){
       const old=parts[name];
       if(old && old.userData.variant===build[name])continue;
@@ -490,32 +520,59 @@ function createModel(canvas,context) {
   return {update,render,switchPoint};
 }
 
-// Lightweight side view for browsers where WebGL is disabled. Each row was
-// rendered from the same 3D geometry, with six finishes per set of parts.
+// Browsers without WebGL use one side view per variant. The companion map
+// marks body metal in red, trim in green and indicator lights in blue. This
+// lets every finish work without downloading a separate image for each pair.
 function createSideView(canvas,refresh){
   const ctx=canvas.getContext('2d');
-  const atlas=new Image();
-  const strip=document.createElement('canvas');
-  strip.width=1024;strip.height=160;
-  const bank=strip.getContext('2d');
+  const atlas=new Image(),masks=new Image();
+  const rowHeight=320;
+  function surface(){
+    const sheet=document.createElement('canvas');
+    sheet.width=1024;sheet.height=rowHeight;
+    return sheet.getContext('2d',{willReadFrequently:true});
+  }
+  const bank=surface(),map=surface();
   let current,switchLocation={x:0,y:0};
+  const rgb=hex=>[hex>>16,(hex>>8)&255,hex&255];
 
   function update(build){
     current=build;
-    if(!atlas.naturalWidth)return;
-    bank.clearRect(0,0,1024,160);
-    function piece(name,x,end) {
-      const row=6*build[name]+build.finish;
-      bank.drawImage(atlas,x,row*160,end-x,160,x,0,end-x,160);
+    if(!atlas.naturalWidth||!masks.naturalWidth)return;
+    for(const layer of [bank,map])layer.clearRect(0,0,1024,rowHeight);
+    function piece(name,x,end){
+      const crop=[x,build[name]*rowHeight,end-x,rowHeight,x,0,end-x,rowHeight];
+      bank.drawImage(atlas,...crop);
+      map.drawImage(masks,...crop);
     }
     piece('pommel',0,131);
     piece('grip',131,391);
     piece('crystal',391,635);
     piece('control',635,749);
     piece('emitter',749,1024);
+
+    const [,metal,accent,roughness]=finishes[build.finish];
+    const pigment=rgb(metal),inlay=rgb(accent),light=rgb(parseInt(palette[build.crystal].slice(1),16));
+    const image=bank.getImageData(0,0,1024,rowHeight);
+    const data=image.data,mask=map.getImageData(0,0,1024,rowHeight).data;
+    for(let p=0;p<data.length;p+=4){
+      if(data[p+3]===0)continue;
+      if(mask[p+2]>127){
+        for(let c=0;c<3;c++)data[p+c]=light[c];
+        continue;
+      }
+      const body=mask[p]>127,trim=mask[p+1]>127;
+      if(build.finish===0||(!body&&!trim))continue;
+      const base=(data[p]*.3+data[p+1]*.59+data[p+2]*.11)/255;
+      const color=body?pigment:inlay;
+      const shine=base**6*(body?1-roughness:.65);
+      for(let c=0;c<3;c++)data[p+c]=color[c]*base*(1.12-shine*.5)+160*shine;
+    }
+    bank.putImageData(image,0,0);
   }
-  atlas.onload=()=>{update(current);refresh()};
+  atlas.onload=masks.onload=()=>{update(current);refresh()};
   atlas.src=asset('art/modules.webp');
+  masks.src=asset('art/materials.png');
   function render(view) {
     const {width,height,lift,blade}=view;
     const {center,radians,scale}=framing(view);
@@ -531,17 +588,27 @@ function createSideView(canvas,refresh){
     ctx.translate(-center,0);
     const p=new DOMPoint(1.774,-.14).matrixTransform(ctx.getTransform());
     switchLocation={x:p.x/ratio,y:p.y/ratio};
-    ctx.drawImage(strip,-512/96,-80/96,1024/96,160/96);
+    ctx.drawImage(bank.canvas,-512/96,-rowHeight/192,1024/96,rowHeight/96);
     if(!blade)return;
-    ctx.beginPath();ctx.moveTo(4.89,0);ctx.lineTo(4.89+18.8*blade,0);
-    ctx.lineWidth=width<720?.36:.24;
+    const length=18.8*blade;
+    const colors=crystals[current.crystal].slice(2);
+    const gradient=ctx.createLinearGradient(4.89,0,4.89+length,0);
+    colors.forEach((color,i)=>gradient.addColorStop(i/Math.max(1,colors.length-1),color));
+    ctx.beginPath();ctx.moveTo(4.89,0);ctx.lineTo(4.89+length,0);
+    const size=width<720?.36:.24;
     ctx.lineCap='round';
-    ctx.strokeStyle='white';
-    ctx.shadowColor=palette[current.crystal];
-    for(const radius of [2,1,.36,.3]){
-      ctx.shadowBlur=scale*ratio*radius;ctx.stroke();
+    ctx.strokeStyle=gradient;
+    for(const radius of [1.9,.95,.53]){
+      ctx.globalAlpha=radius===.53?1:.23;
+      ctx.lineWidth=size*radius*3;
+      ctx.shadowColor=colors[0];
+      ctx.shadowBlur=scale*ratio*radius;
+      ctx.stroke();
     }
     ctx.shadowBlur=0;
+    ctx.lineWidth=size;
+    ctx.strokeStyle=darkCore(current.crystal)?'#03041a':'white';
+    ctx.stroke();
   }
   return {update,render,switchPoint:()=>switchLocation};
 }
