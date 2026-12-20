@@ -1,3 +1,77 @@
+function lightWorkshop(T,scene,engine){
+  // Long soft boxes make the turned metal read clearly as the handle rotates.
+  const studio = new T.Scene();
+  studio.background = new T.Color(0x222b37);
+  function softbox(position, size, color, power) {
+    const light = new T.Mesh(new T.PlaneGeometry(...size),
+      new T.MeshBasicMaterial({ color:new T.Color(color).multiplyScalar(power) }));
+    light.position.set(...position);
+    light.lookAt(0,0,0);
+    studio.add(light);
+  }
+  softbox([0,7,3],[30,3.5],0xfff5e8,6);
+  softbox([0,1,9],[32,2],0xb6d9ff,2.8);
+  softbox([0,-7,3],[27,1.1],0xffc183,4);
+  softbox([0,-4,-6],[26,3],0x96d5ff,4);
+  softbox([-7,3,0],[7,8],0xffdbb0,3);
+  softbox([6,0,-2],[4,6],0xefefef,2.3);
+  const pmrem = new T.PMREMGenerator(engine);
+  const reflections = pmrem.fromScene(studio,.02);
+  scene.environment = reflections.texture;
+  pmrem.dispose();
+  studio.children.forEach(m => {m.geometry.dispose();m.material.dispose()});
+  function sun(x,y,z,color,power) {
+    const light = new T.DirectionalLight(color,power);
+    light.position.set(x,y,z);
+    scene.add(light);
+  }
+  sun(-6,8,3,0xffe2bb,1.9);
+  sun(4,3,-3,0x83c8ff,2.6);
+  sun(2,-2,4,0xa9d5ff,.7);
+
+}
+
+function machiningLines(T){
+  const pixels = new Uint8Array(256*256);
+  // Fine circumferential machining lines.
+  for(let y=0; y<256; y++) {
+    const row = 108+Math.random()*42;
+    for(let x=0; x<256; x++) pixels[y*256+x]=row+Math.random()*18;
+  }
+  const grain = new T.DataTexture(pixels,256,256,T.RedFormat);
+  grain.wrapS = grain.wrapT = T.RepeatWrapping;
+  grain.magFilter=T.LinearFilter;
+  grain.minFilter=T.LinearMipmapLinearFilter;
+  grain.generateMipmaps=true;
+  grain.needsUpdate=true;
+  return grain;
+}
+
+// Batch only fixed meshes. Keep movable joints outside these groups.
+function batchStatic(T,group){
+    group.updateMatrixWorld(true);
+    const batches=new Map();
+    group.traverse(child=>{
+      if(!child.isMesh)return;
+      let batch=batches.get(child.material);
+      if(!batch){batch={position:[],normal:[],uv:[],indices:[]};batches.set(child.material,batch)}
+      const geometry=child.geometry;
+      geometry.applyMatrix4(child.matrixWorld);
+      const offset=batch.position.length/3;
+      for(const a of ['position','normal','uv'])batch[a].push(...geometry.attributes[a].array);
+      const count=geometry.index?.count || geometry.attributes.position.count;
+      for(let i=0;i<count;i++)batch.indices.push(offset+(geometry.index?geometry.index.array[i]:i));
+      geometry.dispose();
+    });
+    group.clear();
+    batches.forEach((batch,material)=>{
+      const geo=new T.BufferGeometry();
+      for(const a of ['position','normal','uv'])geo.setAttribute(a,new T.Float32BufferAttribute(batch[a],a==='uv'?2:3));
+      geo.setIndex(batch.indices);
+      group.add(new T.Mesh(geo,material));
+    });
+}
+
 // Adjust the angle to use the extra vertical space on tall phone screens.
 // Bound the projected endpoints throughout ignition, even when looking into the emitter.
 function framing({width,height,angle,yaw,zoom,focus,blade}) {
@@ -35,48 +109,8 @@ function createModel(canvas,context) {
   const saber = new T.Group();
   scene.add(saber);
 
-  // Long soft boxes make the turned metal read clearly as the handle rotates.
-  const studio = new T.Scene();
-  studio.background = new T.Color(0x222b37);
-  function softbox(position, size, color, power) {
-    const light = new T.Mesh(new T.PlaneGeometry(...size),
-      new T.MeshBasicMaterial({ color:new T.Color(color).multiplyScalar(power) }));
-    light.position.set(...position);
-    light.lookAt(0,0,0);
-    studio.add(light);
-  }
-  softbox([0,7,3],[30,3.5],0xfff5e8,6);
-  softbox([0,1,9],[32,2],0xb6d9ff,2.8);
-  softbox([0,-7,3],[27,1.1],0xffc183,4);
-  softbox([0,-4,-6],[26,3],0x96d5ff,4);
-  softbox([-7,3,0],[7,8],0xffdbb0,3);
-  softbox([6,0,-2],[4,6],0xefefef,2.3);
-  const pmrem = new T.PMREMGenerator(engine);
-  const reflections = pmrem.fromScene(studio,.02);
-  scene.environment = reflections.texture;
-  pmrem.dispose();
-  studio.children.forEach(m => {m.geometry.dispose();m.material.dispose()});
-  function sun(x,y,z,color,power) {
-    const light = new T.DirectionalLight(color,power);
-    light.position.set(x,y,z);
-    scene.add(light);
-  }
-  sun(-6,8,3,0xffe2bb,1.9);
-  sun(4,3,-3,0x83c8ff,2.6);
-  sun(2,-2,4,0xa9d5ff,.7);
-
-  const pixels = new Uint8Array(256*256);
-  // Fine circumferential machining lines.
-  for(let y=0; y<256; y++) {
-    const row = 108+Math.random()*42;
-    for(let x=0; x<256; x++) pixels[y*256+x]=row+Math.random()*18;
-  }
-  const grain = new T.DataTexture(pixels,256,256,T.RedFormat);
-  grain.wrapS = grain.wrapT = T.RepeatWrapping;
-  grain.magFilter=T.LinearFilter;
-  grain.minFilter=T.LinearMipmapLinearFilter;
-  grain.generateMipmaps=true;
-  grain.needsUpdate=true;
+  lightWorkshop(T,scene,engine);
+  const grain=machiningLines(T);
   function metal(color,roughness=.31,metalness=.91) {
     return new T.MeshStandardMaterial({color,roughness,metalness,bumpMap:grain,bumpScale:.008});
   }
@@ -329,27 +363,7 @@ function createModel(canvas,context) {
   function buildPart(name,variant) {
     const group=new T.Group();
     ({pommel,grip,chamber,control,emitter})[name](group,variant);
-    group.updateMatrixWorld(true);
-    const batches=new Map();
-    group.traverse(child=>{
-      if(!child.isMesh)return;
-      let batch=batches.get(child.material);
-      if(!batch){batch={position:[],normal:[],uv:[],indices:[]};batches.set(child.material,batch)}
-      const geometry=child.geometry;
-      geometry.applyMatrix4(child.matrixWorld);
-      const offset=batch.position.length/3;
-      for(const a of ['position','normal','uv'])batch[a].push(...geometry.attributes[a].array);
-      const count=geometry.index?.count || geometry.attributes.position.count;
-      for(let i=0;i<count;i++)batch.indices.push(offset+(geometry.index?geometry.index.array[i]:i));
-      geometry.dispose();
-    });
-    group.clear();
-    batches.forEach((batch,material)=>{
-      const geo=new T.BufferGeometry();
-      for(const a of ['position','normal','uv'])geo.setAttribute(a,new T.Float32BufferAttribute(batch[a],a==='uv'?2:3));
-      geo.setIndex(batch.indices);
-      mesh(group,geo,material);
-    });
+    batchStatic(T,group);
     return group;
   }
 

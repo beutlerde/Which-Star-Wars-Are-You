@@ -1,6 +1,14 @@
 function asset(path){return path}
 const $ = id => document.getElementById(id);
 const icons = {
+  head:'<rect x="3" y="7" width="18" height="13" rx="4"/><path d="M9 12v3m6-3v3M12 7V4m-11 8v3m22-3v3"/><circle cx="12" cy="3" r="1"/>',
+  body:'<path d="M8 5V3h8v2m-9 14v2h10v-2M3 6h18v10l-3 3H6l-3-3z"/><circle cx="12" cy="12" r="3"/>',
+  magnify:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/>',
+  optic:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m10 11 1-1"/>',
+  gear:'<path d="M5 20h14M9 20l3-11 3 11M7 4a7 7 0 0 0 0 10M17 4a7 7 0 0 1 0 10M4 1a11 11 0 0 0 0 16M20 1a11 11 0 0 1 0 16"/><circle cx="12" cy="9" r="2"/>',
+  voice:'<path d="M2 10v4m4-8v12m4-15v18m4-12v6m4-9v12m4-8v4"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  bolt:'<path d="M14 1 4 14h7l-1 9 10-13h-7z"/>',
   previous:'<path d="m15 5-7 7 7 7"/>',
   next:'<path d="m9 5 7 7-7 7"/>',
   grid:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
@@ -78,7 +86,7 @@ function setHum() {
     hum.notes.forEach(osc=>osc.stop(now+.18));
     hum=null;
   }
-  if(!power||muted||document.hidden)return;
+  if(!power||muted||document.hidden||$('forge').hidden)return;
   const ctx=audio();
   if(!ctx)return;
   const gain=ctx.createGain();
@@ -95,9 +103,11 @@ function setHum() {
 }
 function soundIcon(){
   const label=muted?'Enable sound':'Mute sound';
-  $('sound').innerHTML=icon(muted?'mute':'sound');
-  $('sound').title=label;
-  $('sound').setAttribute('aria-label',label);
+  for(const btn of [$('sound'),$('bot-sound')]){
+    btn.innerHTML=icon(muted?'mute':'sound');
+    btn.title=label;
+    btn.setAttribute('aria-label',label);
+  }
 }
 $('sound').onclick=()=>{
   muted=!muted;soundIcon();setHum();
@@ -191,9 +201,8 @@ viewCanvas.onkeydown=e=>{
 
 // A tap fits a component immediately. A drop anywhere over the workbench
 // fits it into the correct socket, even if a small finger covers the hilt.
-function enableFitting(button,image,category,index){
+function enableFitting(button,image,fit,bench=$('studio'),hint=$('hint'),page=pageBy){
   let start,carried,dragged=false;
-  function fit(){select({...build,[category]:index},category)}
   button.onclick=e=>{if(!dragged || e.detail===0)fit()};
   button.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return;
@@ -202,7 +211,7 @@ function enableFitting(button,image,category,index){
     button.setPointerCapture(e.pointerId);
   };
   function overBench(e){
-    const b=viewCanvas.getBoundingClientRect();
+    const b=bench.getBoundingClientRect();
     return e.clientY>=b.top && e.clientY<=b.bottom && e.clientX>=b.left && e.clientX<=b.right;
   }
   button.onpointermove=e=>{
@@ -222,18 +231,18 @@ function enableFitting(button,image,category,index){
     }
     carried.style.left=e.clientX+'px';
     carried.style.top=e.clientY+'px';
-    $('studio').classList.toggle('receiving',overBench(e));
-    $('hint').textContent=overBench(e)?'Release to fit':'Drag here';
+    bench.classList.toggle('receiving',overBench(e));
+    hint.textContent=overBench(e)?'Release to fit':'Drag here';
   };
   function end(e){
     if(start?.id!==e.pointerId)return;
     if(e.type==='pointerup'){
       if(carried && overBench(e))fit();
-      else if(start.paging && Math.abs(e.clientX-start.x)>36)pageBy(e.clientX<start.x?1:-1);
+      else if(start.paging && Math.abs(e.clientX-start.x)>36)page(e.clientX<start.x?1:-1);
     }
     start=null;carried?.remove();carried=null;
-    $('studio').classList.remove('receiving');
-    $('hint').textContent='Drag to rotate';
+    bench.classList.remove('receiving');
+    hint.textContent='Drag to rotate';
   }
   button.onpointerup=button.onpointercancel=button.onlostpointercapture=end;
 }
@@ -338,7 +347,7 @@ function makeOption(category,i,expanded){
     $('gallery').close();
     select({...build,[category]:i},category);
   };
-  else enableFitting(button,image,category,i);
+  else enableFitting(button,image,()=>select({...build,[category]:i},category));
   return button;
 }
 function renderOptions(){
@@ -407,6 +416,7 @@ function select(next,component){
   }
   document.documentElement.style.setProperty('--energy',palette[build.crystal]);
   model.update(build);
+  if(changed)window.dispatchEvent(new Event('kyberchange'));
   view.swap=component;
   swapStart=performance.now();
   if(component==='crystal')tone(crystals[build.crystal][1]*6,crystals[build.crystal][1]*12,.51,.095);
@@ -618,6 +628,7 @@ function invalidate(){
 }
 function draw(now){
   frame=0;
+  if($('forge').hidden)return;
   const dt=Math.min(.083,(now-last)/1000);
   last=now;
   const direction=power?1:-1;

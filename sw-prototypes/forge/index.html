@@ -9,16 +9,18 @@
   <link rel="stylesheet" href="forge.css">
 </head>
 <body>
-  <main>
+  <main id="forge">
     <section id="studio" aria-label="Lightsaber workbench">
       <div class="room"></div>
       <div id="spill"></div>
       <canvas id="view" aria-label="Your lightsaber. Drag to rotate, pinch or scroll to zoom. Use the arrow keys to rotate." tabindex="0"></canvas>
+      <button id="buddy" hidden><span id="transmission" role="status"></span></button>
       <header>
         <h1><span id="crest"></span>Saber Forge</h1>
         <div class="utilities">
+          <button id="to-bay" class="outline link-workshop"><span data-icon="head"></span>Droid Bay</button>
           <button id="sound" class="round" aria-label="Mute sound" title="Mute sound"></button>
-          <button id="library" class="outline"><span data-icon="collection"></span>My sabers</button>
+          <button id="library" title="My sabers" aria-label="My sabers" class="outline"><span data-icon="collection"></span>My sabers</button>
         </div>
       </header>
       <div class="view-tools">
@@ -70,6 +72,106 @@
       </div>
     </section>
   </main>
+  <main id="bay" hidden>
+    <section id="hangar" aria-label="Droid workbench">
+      <div class="room"></div>
+      <div class="landing" aria-hidden="true"></div>
+      <div id="mount">
+        <canvas id="bot" role="button" aria-label="Your droid. Tap to interact or drag to rotate." tabindex="0"></canvas>
+      </div>
+      <header>
+        <h1><span class="bay-mark" data-icon="head"></span>Droid Bay</h1>
+        <div class="utilities">
+          <button id="to-forge" class="outline link-workshop"><span data-icon="crest"></span>Saber Forge</button>
+          <button id="bot-sound" class="round" aria-label="Mute sound"></button>
+          <button id="fleet" class="outline" title="My droids" aria-label="My droids"><span data-icon="collection"></span>My droids</button>
+        </div>
+      </header>
+      <div class="view-tools" id="bot-tools">
+        <button class="shuffle" id="mix-bot"><span data-icon="shuffle"></span>Randomize</button>
+        <span class="rotate-hint"><span data-icon="orbit"></span><span id="bot-hint">Drag to rotate</span></span>
+        <div class="zoom">
+          <button id="bot-colors"><span class="wheel"></span>Colors</button>
+          <button id="close-look" aria-label="Toggle close-up" title="Close-up" aria-pressed="false" data-icon="magnify"></button>
+          <button id="bot-home" data-icon="focus" aria-label="Reset view"></button>
+        </div>
+      </div>
+      <div id="signal" aria-live="polite"></div>
+    </section>
+    <section class="deck" aria-label="Droid ceremony">
+      <form class="sequence" id="arrival" hidden>
+        <div class="instructions">
+          <div class="eyebrow">The ceremony &nbsp; / &nbsp; 01</div>
+          <h2>A signal from home</h2>
+          <label for="pilot">What should your droid call you?</label>
+          <input autocomplete="off" maxlength="18" type="text" id="pilot" placeholder="Captain">
+        </div>
+        <fieldset><legend>Choose your homeworld</legend><div id="worlds"></div></fieldset>
+        <button class="primary" type="submit">Build my droid<span data-icon="next"></span></button>
+      </form>
+      <div class="deck-inner" id="builder" hidden>
+        <div class="selection-bar">
+          <div id="bot-tabs" role="tablist" aria-label="Droid components"></div>
+          <div id="bot-info"></div>
+        </div>
+        <div class="tray">
+          <div id="bot-options" role="tabpanel"></div>
+          <div class="actions">
+            <button class="primary" id="wake"><span data-icon="power"></span>Wake up</button>
+            <button class="outline" id="back-worlds"><span data-icon="globe"></span>Homeworld</button>
+          </div>
+        </div>
+      </div>
+      <div class="sequence" id="link-up" hidden>
+        <div class="instructions">
+          <div class="eyebrow">The ceremony &nbsp; / &nbsp; 02</div>
+          <h2>First spark</h2>
+          <label for="bot-name">Name your companion</label>
+          <div class="name-field">
+            <input type="text" maxlength="18" autocomplete="off" id="bot-name" placeholder="Pip">
+            <button id="rename" aria-label="Suggest a name" data-icon="shuffle"></button>
+          </div>
+        </div>
+        <fieldset>
+          <legend>Tap a power cell each, or tap both yourself.</legend>
+          <div class="cells">
+            <button class="cell" aria-pressed="false"><span data-icon="bolt"></span>Pilot</button>
+            <button class="cell" aria-pressed="false"><span data-icon="bolt"></span>Co-pilot</button>
+          </div>
+        </fieldset>
+        <button id="rebuild" class="outline"><span data-icon="previous"></span>Edit droid</button>
+      </div>
+      <div class="sequence" id="bond" hidden>
+        <div class="instructions">
+          <div class="eyebrow" id="paired"></div>
+          <h2 id="hello"></h2>
+          <p id="first-words"></p>
+        </div>
+        <div id="play">
+          <button class="outline" id="greet"><span data-icon="voice"></span>Beep</button>
+          <button class="outline" id="dance"><span data-icon="orbit"></span>Spin</button>
+          <button class="outline" id="revise"><span data-icon="head"></span>Edit</button>
+        </div>
+        <button id="next-forge" class="primary">Forge my saber<span data-icon="next"></span></button>
+      </div>
+    </section>
+  </main>
+  <dialog id="bot-paint" aria-labelledby="paint-title">
+    <div class="dialog-heading">
+      <h2 id="paint-title">Droid colors</h2>
+      <button class="round" id="paint-close" aria-label="Close" data-icon="close"></button>
+    </div>
+    <div id="bot-channels"></div>
+    <button class="primary" id="paint-apply"><span data-icon="tick"></span>Done</button>
+  </dialog>
+  <dialog id="hangar-list" aria-labelledby="fleet-title">
+    <div class="dialog-heading">
+      <h2 id="fleet-title">My droids</h2>
+      <button class="round" id="fleet-close" aria-label="Close" data-icon="close"></button>
+    </div>
+    <div id="robots"></div>
+    <button id="another" class="primary"><span data-icon="plus"></span>New droid</button>
+  </dialog>
   <dialog id="gallery" aria-labelledby="gallery-title">
     <div class="dialog-heading">
       <h2 id="gallery-title"></h2>
@@ -96,6 +198,8 @@
   <script src="catalog.js"></script>
   <script src="parts.js"></script>
   <script src="model.js"></script>
+  <script src="droid-model.js"></script>
   <script src="forge.js"></script>
+  <script src="droid.js"></script>
 </body>
 </html>
