@@ -4930,11 +4930,11 @@ const QUESTION_BANK = [
     "id": "choose_04",
     "category": "THE WAY YOU CHOOSE",
     "type": "image-answer",
-    "text": "A test arrives. Which version do you face?",
+    "text": "Which Jedi trial would you try first?",
     "answers": [
       {
-        "image": "./assets/quiz/q-hide_25-b.jpg",
-        "caption": "The Mirror",
+        "image": "./assets/quiz/illustrations/the-mirror.webp",
+        "caption": "Face your reflection",
         "scores": {
           "yoda": 3,
           "kylo": 3,
@@ -4950,7 +4950,7 @@ const QUESTION_BANK = [
       },
       {
         "image": "./assets/quiz/illustrations/the-scale.webp",
-        "caption": "The Scale",
+        "caption": "Weigh two choices",
         "scores": {
           "obiwan": 3,
           "mace": 3,
@@ -4966,7 +4966,7 @@ const QUESTION_BANK = [
       },
       {
         "image": "./assets/quiz/illustrations/the-threshold.webp",
-        "caption": "The Threshold",
+        "caption": "Step into the unknown",
         "scores": {
           "luke": 3,
           "finn": 3,
@@ -4983,7 +4983,7 @@ const QUESTION_BANK = [
       },
       {
         "image": "./assets/quiz/illustrations/the-maze.webp",
-        "caption": "The Maze",
+        "caption": "Find a path through the maze",
         "scores": {
           "palpatine": 3,
           "han": 3,
