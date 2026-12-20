@@ -1,0 +1,504 @@
+// A six-unit square shared by the scene and its keyboard-accessible hit areas.
+const beaconSites=[[-1.87,-.7],[0,.62],[1.87,-.7]];
+const rockSites=[[-1.32,-.96],[0,-1.22],[1.32,-.96]];
+const trainingSites=[[-1.86,1.28],[1.74,1.18],[-.97,1.78],[1.92,.54],[0,1.54]];
+
+function createJourneyStage(canvas){
+  const T=THREE,tau=Math.PI*2;
+  const ctx=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
+  const engine=ctx&&new T.WebGLRenderer({canvas,context:ctx,alpha:true,antialias:true});
+  const scene=new T.Scene(),cam=new T.OrthographicCamera(-3,3,3,-3,.1,100);
+  cam.position.z=28;
+  const root=new T.Group();
+  scene.add(root);
+  let kind='',state,frame,timer,tick,start=0,unit,width,height;
+  function cue(){
+    if(kind&&!frame)frame=requestAnimationFrame(draw);
+  }
+  function draw(now){
+    frame=0;
+    if(!kind||document.hidden||!canvas.clientWidth)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(w!==width||h!==height){
+      width=w;height=h;unit=Math.min(w,h)/6;
+      $('targets').style.width=$('targets').style.height=6*unit+'px';
+      cam.right=w/(2*unit);cam.top=h/(2*unit);
+      cam.left=-cam.right;cam.bottom=-cam.top;cam.updateProjectionMatrix();
+      if(engine){
+        engine.setPixelRatio(Math.min(devicePixelRatio,1.8,1400/Math.max(w,h)));
+        engine.setSize(w,h,false);
+      }else{canvas.width=w*2;canvas.height=h*2}
+    }
+    const t=reduced.matches?0:Math.max(0,now-start)*.001;
+    if(engine){tick(t);engine.render(scene,cam)}
+    else flat(t);
+    clearTimeout(timer);
+    if(!reduced.matches)timer=setTimeout(cue,32);
+  }
+  function stop(){
+    clearTimeout(timer);cancelAnimationFrame(frame);frame=0;kind='';
+    root.traverse(m=>{if(m.isMesh||m.isLineSegments||m.isPoints)m.geometry.dispose();m.material?.dispose()});
+    root.clear();
+  }
+  function show(next,data){
+    stop();kind=next;state=data;start=performance.now();
+    if(engine){
+      const animations=[];
+      const add=fn=>animations.push(fn);
+      if(next==='sky'||next==='arrival')planet(add);
+      else{
+        dust(add);
+        if(next==='courage')beacons(add);
+        if(next==='compassion')rescue(add);
+        if(next==='wisdom')dial(add);
+        if(next==='reveal')reveal(add);
+        if(next==='training')remote(add);
+        if(next==='oath'||next==='holocron')holocron(add);
+      }
+      tick=t=>animations.forEach(fn=>fn(t));
+    }
+    cue();
+  }
+  new ResizeObserver(cue).observe(canvas);
+  document.addEventListener('visibilitychange',cue);
+  reduced.addEventListener('change',cue);
+
+  function group(parent,x=0,y=0,z=0){
+    const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g;
+  }
+  function mesh(g,geo,color,x=0,y=0,z=0,shine=32){
+    const material=color.isMaterial?color:new T.MeshPhongMaterial({color,shininess:shine,specular:shine>40?0xbbd6ef:0x50657a});
+    const obj=new T.Mesh(geo,material);
+    obj.position.set(x,y,z);g.add(obj);return obj;
+  }
+  const basic=color=>new T.MeshBasicMaterial({color});
+  function oval(g,col,x,y,z,a,b=a,c=a,shine){
+    const m=mesh(g,new T.SphereGeometry(1,32,22),col,x,y,z,shine);m.scale.set(a,b,c);return m;
+  }
+  function band(g,col,r,wire,z=0){
+    return mesh(g,new T.TorusGeometry(r,wire,10,96),col,0,0,z,66);
+  }
+  function block(g,col,x,y,z,w,h,d){
+    return mesh(g,new T.BoxGeometry(w,h,d),col,x,y,z,66);
+  }
+  function edges(g,obj,color,opacity){
+    const e=new T.LineSegments(new T.EdgesGeometry(obj.geometry,2),new T.LineBasicMaterial({color,transparent:true,opacity}));
+    e.position.copy(obj.position);g.add(e);
+  }
+  const resources=new Map();
+  function surface(i){
+    if(!resources.has(i)){
+      const map=new T.TextureLoader().load(asset('art/orbit-'+i+'.webp'),cue);
+      map.wrapS=T.RepeatWrapping;
+      resources.set(i,map);
+      if(resources.size>6){
+        const id=[...resources.keys()].find(id=>id!==20&&id!==i);
+        resources.get(id).dispose();resources.delete(id);
+      }
+    }
+    return resources.get(i);
+  }
+  const disc=document.createElement('canvas');disc.width=disc.height=128;
+  const b=disc.getContext('2d'),grad=b.createRadialGradient(64,64,0,64,64,64);
+  for(const [stop,alpha] of [[0,1],[.08,.81],[.22,.47],[.48,.17],[.8,.039],[1,0]])grad.addColorStop(stop,'rgba(255,255,255,'+alpha+')');
+  b.fillStyle=grad;b.fillRect(0,0,128,128);
+  const bloom=new T.CanvasTexture(disc);
+  function flare(g,col,x,y,z,size,strength=.9){
+    const m=new T.Sprite(new T.SpriteMaterial({map:bloom,color:col,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:strength}));
+    m.position.set(x,y,z);m.scale.set(size,size,1);g.add(m);return m;
+  }
+  const gold=0xe8ad57,brass=0xa46931,ink=0x101c2d,steel=0x526d89,ice=0x80efff;
+  scene.add(new T.HemisphereLight(0xe1f6ff,0x5b8ab3,1.17));
+  function lamp(x,y,z,tint,power){
+    const l=new T.DirectionalLight(tint,power);l.position.set(x,y,z);scene.add(l);
+  }
+  lamp(-5,7,4,0xffe2b2,2.3);lamp(3,4,-5,0x8ceaff,3.7);lamp(2,-2,3,0x8bcaff,1.08);
+
+  function planet(add){
+    const i=state.world,color=journeyWorlds[i][2],arrival=kind==='arrival';
+    const system=group(root),orb=group(system),size=arrival?.61:i===9?1.56:2.26;
+    const air=[.19,.7,.16,.61,.56,.28,.49,.99,.6,.21,.34,.14,.83,.96,.52,.26,.16,.61,.62,.36][i];
+    const mat=new T.ShaderMaterial({
+      uniforms:{ground:{value:surface(i)},clouds:{value:surface(20)},time:{value:0},air:{value:air},
+        emissive:{value:i===2||i===5?1:0},tint:{value:new T.Color(color).convertLinearToSRGB()}},
+      vertexShader:`varying vec2 tex; varying vec3 n;
+        void main(){tex=uv;n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`uniform sampler2D ground, clouds;uniform float time, air, emissive;uniform vec3 tint;
+        varying vec2 tex; varying vec3 n;
+        void main(){
+          vec3 norm=normalize(n);
+          vec3 land=texture2D(ground,tex).rgb;
+          float cloud=texture2D(clouds,tex+vec2(time*.006,0.)).r;
+          float sun=dot(norm,normalize(vec3(-.72,.56,.48)));
+          float light=smoothstep(-.24,.83,sun);
+          float rim=pow(max(0.,1.-norm.z),3.);
+          vec3 col=mix(land,vec3(.97,.98,1.),cloud*air*.78)*(.085+1.02*light);
+          col+=land*emissive*(1.-light)*smoothstep(.53,.81,land.r);
+          col+=vec3(.008,.026,.068)+mix(vec3(.29,.61,1.),tint,.42)*rim*(.53+light);
+          col+=vec3(.65,.87,1.)*pow(rim,3.)*(.36+light);
+          gl_FragColor=vec4(col,1.);
+        }`
+    });
+    mesh(orb,new T.SphereGeometry(size,96,64),mat);
+    flare(system,color,0,0,-2.4,size*2.95,.69);
+    flare(system,0x9dcfff,-size*.68,size*.64,-.4,size*1.33,.93);
+    if(i===9){
+      const belt=group(system);belt.scale.setScalar(size/1.56);belt.rotation.set(1.25,0,0);system.rotation.z=.35;
+      for(let j=0;j<18;j++){
+        const r=1.87+j*.053;
+        const m=new T.MeshBasicMaterial({color:j%4===0?0xffd29e:0xc48967,transparent:true,opacity:.32+.22*Math.sin(j*13),side:T.DoubleSide});
+        mesh(belt,new T.RingGeometry(r,r+.046,150),m);
+      }
+    }
+    const moon=mesh(system,new T.IcosahedronGeometry(.235,3),0x958b87);
+    const craft=group(root);
+    const hull=mesh(craft,new T.ConeGeometry(.11,.67,5),0xa2adbf);hull.rotation.z=-Math.PI/2;
+    for(const sign of [-1,1]){
+      const fin=block(craft,0xb6c3cb,-.052,sign*.107,.02,.19,.17,.04);
+      fin.rotation.z=sign*.47;
+      flare(craft,0x6fdfff,-.22,sign*.126,.03,.35,1.5);
+      block(craft,basic(0xbefbff),-.37,sign*.126,0,.31,.013,.02);
+    }
+    if(arrival){
+      // A miniature planetary hologram above the landing pad.
+      mat.transparent=true;
+      mat.fragmentShader=mat.fragmentShader.replace('vec4(col,1.)','vec4(col+vec3(.08,.19,.24),.79+.19*cos(gl_FragCoord.y*1.91))');
+      mesh(root,new T.CylinderGeometry(.66,.29,1.28,36,1,true),new T.ShaderMaterial({
+        transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+        vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.34,.87,1.,(.23+.081*sin(v.x*340.))*(1.-v.y));}`
+      }),0,-1.81,-.02);
+      flare(root,ice,0,-2.45,.2,2.45,1.26).scale.y=.35;
+      moon.visible=craft.visible=false;
+      for(let j=0;j<3;j++)band(system,j===1?gold:steel,size+.074+j*.029,.008,-2);
+      for(let j=0;j<12;j++){
+        const node=group(system);node.rotation.z=j*tau/12;
+        block(node,basic(j%3?0xffd196:ice),0,size+.11,-1,.021,j%3?.053:.097,.025);
+      }
+    }
+    add(t=>{
+      const m=.39+t*.126;
+      mat.uniforms.time.value=t;
+      orb.rotation.set(state.tilt,t*.081+state.yaw-.58,-.136,'ZXY');
+      moon.position.set(-size*1.4*Math.cos(m),size*.77*Math.sin(m+.47),size*1.4*Math.sin(m));
+      craft.position.set(((t*.097+.18)%1*2-1)*(cam.right+.6),-1.53+.51*Math.sin(t*.58),3);
+      craft.rotation.z=.13*Math.sin(t*.91);
+      system.scale.setScalar(1+state.flight**3*6);
+      system.position.y=arrival?-.99+.053*Math.sin(t*1.91):-(state.flight**3)*1.28;
+    });
+  }
+  function dust(add){
+    const pts=[];
+    for(let j=0;j<175;j++)pts.push(Math.sin(253*j)*10,Math.sin(48*j)*4,Math.sin(157*j)*1.54);
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+    const cloud=new T.Points(geo,new T.PointsMaterial({color:ice,size:2.1,sizeAttenuation:false,transparent:true,opacity:.68}));
+    root.add(cloud);
+    add(t=>{cloud.rotation.z=t*.026;cloud.position.y=.35*Math.sin(t*.44)});
+  }
+  // Stagger the fractures between rings of a double-terminated crystal.
+  function gem(g,tint,height,x=0,y=0,z=0){
+    const stone=group(g,x,y,z),pts=[],rgb=[],color=new T.Color(tint);
+    const levels=[[-1,0],[-.53,.287],[.018,.31],[.58,.237],[1,0]];
+    const nodes=levels.map(([y,r],j)=>Array.from({length:7},(_,i)=>{
+      const a=i*tau/7+j*.28;
+      return [r*Math.cos(a)+.061*y,y+.41*r*Math.sin(i*5+j),r*Math.sin(a)];
+    }));
+    function facet(a,b,c,num){
+      pts.push(...a,...b,...c);
+      const f=.5+.5*Math.sin(num*192.1);
+      const hue=color.clone().multiplyScalar(.14+f*1.46).lerp(new T.Color(0xf1ffff),Math.pow(f,7)*.66);
+      for(const v of [.67,1,1.46])rgb.push(hue.r*v,hue.g*v,hue.b*v);
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<7;i++){
+      const n=(i+1)%7,lo=nodes[j],hi=nodes[j+1];
+      if(j)facet(lo[i],hi[i],lo[n],i+j*17);
+      if(j<3)facet(lo[n],hi[i],hi[n],i+j*21+7);
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    geometry.computeVertexNormals();
+    // View-dependent internal reflections. Each cut has a different optical
+    // path into the core, so the highlights move as the crystal turns.
+    const material=new T.ShaderMaterial({
+      side:T.DoubleSide,vertexColors:true,
+      uniforms:{pigment:{value:color.clone().convertLinearToSRGB()}},
+      vertexShader:`varying vec3 p,n,f;
+        void main(){
+          p=position;n=normalize(normalMatrix*normal);f=color;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`varying vec3 p,n,f;uniform vec3 pigment;
+        float fold(float x){return abs(fract(x)-.5)*2.;}
+        void main(){
+          vec3 normal=normalize(n);
+          vec3 r=refract(vec3(0.,0.,-1.),normal,.62);
+          vec3 q=p*vec3(1.68,.88,1.73)+r*.56+f*.077;
+          float a=fold(dot(q,vec3(2.51,2.84,1.21)));
+          float b=fold(dot(q,vec3(1.63,-2.81,-1.03)));
+          float c=fold(dot(q,vec3(2.39,.54,-2.78)));
+          float caustic=pow(a,18.)*.56+pow(b,26.)*.44+pow(c,19.)*.25;
+          float rim=pow(1.-abs(normal.z),2.);
+          float hot=pow(max(a*b,c*b),4.);
+          float intensity=.46+dot(f,vec3(.27))*.47+.27*c+.21*a;
+          vec3 glass=pigment*intensity+pow(pigment,vec3(.49))*(caustic+rim);
+          glass+=vec3(1.,.96,1.)*(hot+caustic*.29+.22*rim+pow(a*b*c,1.74));
+          gl_FragColor=vec4(glass,1.);
+        }`
+    });
+    const m=mesh(stone,geometry,material);
+    edges(stone,m,0xdbffff,.25);
+    flare(stone,tint,0,0,-.11,2.36,.86);
+    for(const [u,v,w] of [[.11,.38,.29],[-.17,-.21,.27],[.03,-.69,-.16]]){
+      flare(stone,0xf2ffff,u,v,w,.56);
+      flare(stone,0xffffff,u,v,w,.92,1.32).scale.y=.034;
+    }
+    stone.scale.setScalar(height/2);return stone;
+  }
+  function plinth(g,y,r){
+    const base=group(g,0,y);base.rotation.x=.23;
+    for(const [h,a,b,c,tint] of [[0,.91,1,.17,ink],[.11,.88,.9,.043,gold],[.22,.73,.82,.18,steel],[.36,.8,.78,.08,brass],[.42,.67,.7,.06,ink]]){
+      mesh(base,new T.CylinderGeometry(r*a,r*b,r*c,32),tint,0,h*r,0,52);
+    }
+    for(let j=0;j<12;j++){
+      const rail=group(base);rail.rotation.y=j*tau/12;
+      block(rail,gold,0,.235*r,r*.796,.05*r,.18*r,.05*r);
+    }
+  }
+  function beacons(add){
+    beaconSites.forEach(([x,y],i)=>{
+      const g=group(root,x,y),col=palette[state.colors[i]];
+      plinth(g,-.97,.83);
+      const stone=gem(g,col,1.38);
+      const glow=flare(g,col,0,-.61,.04,1.89);
+      const halo=band(g,gold,.8,.016,-.31);halo.scale.y=1.13;
+      add(t=>{
+        const lit=state.bits[i];
+        stone.rotation.y=t*.79+i;stone.position.y=.072*Math.sin(t*2.1+i)+(lit?.21:0);
+        glow.material.opacity=lit?1.84:.18;halo.material.color.set(lit?col:gold);
+        stone.scale.setScalar(lit?.86:.65);
+      });
+    });
+  }
+  function rescue(add){
+    // A little cave glider with velvet ears, a luminous crest and folded wings.
+    const pet=group(root,0,.08),face=group(pet,0,.31,.05);
+    const fur=0x64959d,cream=0xffe6bf;
+    oval(pet,fur,0,-.74,-.16,.82,1.01,.64);
+    oval(pet,cream,0,-.74,.13,.59,.83,.53);
+    oval(face,fur,0,0,0,1.05,.87,.82);
+    oval(face,cream,0,-.32,.41,.8,.51,.43);
+    for(const s of [-1,1]){
+      const ear=group(face,s*.67,.5,-.26);
+      oval(ear,fur,0,.74,0,.36,1.11,.257);
+      oval(ear,0xe5a59a,0,.79,.109,.259,.91,.184);
+      oval(ear,cream,0,.45,.192,.173,.56,.105);
+      oval(pet,fur,s*.698,-.61,.17,.281,.56,.32).rotation.z=s*.38;
+      oval(pet,cream,s*.51,-1.45,.27,.36,.22,.41);
+      oval(face,cream,s*.462,.052,.555,.438,.407,.222);
+      const eye=group(face,s*.447,.045,.657);
+      oval(eye,0x071424,0,0,0,.328,.35,.205,95);
+      oval(eye,0xc87b27,0,-.016,.109,.254,.273,.142,89);
+      oval(eye,0x030915,0,0,.162,.222,.245,.143,94);
+      oval(eye,basic(0xffffff),-.085,.104,.293,.057);
+      oval(eye,basic(ice),.12,-.083,.281,.029);
+      for(let n=0;n<3;n++)oval(face,basic(ice),s*(.24+n*.157),.5-n*.026,.669-n*.059,.04);
+      add(t=>{
+        ear.rotation.z=-s*(state.bits.every(Boolean)?.29:.91)+.044*Math.sin(t*2.52);
+        eye.scale.y=1-.91*Math.pow(Math.max(0,Math.sin(t*1.67)),126);
+      });
+    }
+    oval(face,0x362139,0,-.24,.838,.118,.078,.071);
+    const mouth=mesh(face,new T.TorusGeometry(.145,.019,6,24,2.16),0x673843,0,-.297,.841);
+    mouth.rotation.z=3.63;
+    gem(face,ice,.47,0,.54,.671);
+    add(t=>{
+      const free=state.bits.every(Boolean);
+      face.rotation.z=.109*Math.sin(t*1.6)+(free?.14:-.18);
+      pet.position.y=.04*Math.sin(t*3)+(free?.18+.24*Math.abs(Math.sin(4*t)):0);
+    });
+    rockSites.forEach(([x,y],i)=>{
+      const rock=group(root,x,y,1.34);
+      const m=mesh(rock,new T.DodecahedronGeometry(.966),new T.MeshPhongMaterial({color:0x354963,flatShading:true}));
+      edges(rock,m,0x7c9fba,.42);
+      const mark=gem(rock,ice,.58,0,.05,.873);
+      flare(rock,ice,0,.05,1,.98,.56);
+      add(t=>{
+        const f=progress(t,state.bits[i],.68);
+        rock.position.set(x+Math.sign(x)*f*1.58,y+f*4.89,1.34);
+        rock.rotation.z=f*1.4;rock.scale.setScalar(1-f);rock.visible=f<1;
+        mark.rotation.y=t;
+      });
+    });
+  }
+  function progress(time,at,len){
+    if(!at)return 0;
+    if(reduced.matches)return 1;
+    const u=clamp((time-(at-start)*.001)/len,0,1);
+    return u*u*(3-2*u);
+  }
+  function dial(add){
+    const base=group(root);
+    mesh(base,new T.CylinderGeometry(2.35,2.41,.24,80),ink,0,0,-.26).rotation.x=Math.PI/2;
+    band(base,gold,2.33,.059);
+    for(let j=0;j<60;j++){
+      const g=group(base);g.rotation.z=j*tau/60;
+      block(g,j%5?steel:gold,0,2.225,0,j%5?.028:.06,j%5?.07:.123,.027);
+    }
+    gem(base,ice,.96,0,0,.17);
+    mesh(base,new T.ConeGeometry(.166,.274,4),basic(0xffedb2),0,2.64,0).rotation.z=Math.PI;
+    [.817,1.381,1.945].forEach((r,i)=>{
+      const ring=group(base);
+      band(ring,steel,r,.227);band(ring,brass,r-.206,.029,.1);band(ring,gold,r+.213,.029,.1);
+      for(let j=1;j<12;j++){
+        const face=group(ring);face.rotation.z=j*tau/12;
+        block(face,ink,0,r,.22,.066,.276,.034);
+        block(face,j%3?brass:gold,.064,r,.22,.022,.156,.049);
+      }
+      const gem=mesh(ring,new T.OctahedronGeometry(.249),basic(0xffcd58),0,r,.236);
+      const light=flare(ring,gold,0,r,.51,1);
+      add(t=>{
+        const done=state.rings[i]%4===0;
+        ring.rotation.z=-(state.rings[i]-(state.bits[i]?1-progress(t,state.bits[i],.225):0))*tau/4;
+        gem.material.color.set(done?ice:0xffc248);
+        light.material.color.set(done?ice:gold);light.material.opacity=1.6+.28*Math.sin(t*3);
+      });
+    });
+  }
+  function reveal(add){
+    const id=state.crystal,tint=palette[id],shards=group(root,-1.45,-.35,-1);
+    // The small cluster stays fixed at the wall as the chosen shard moves forward.
+    for(let i=-3;i<=3;i++){
+      const m=gem(shards,i%2?0x4985ad:0x83dbfa,.52+.25*Math.cos(3*i),i*.16,-.102*i*i*.35,0);
+      m.rotation.z=-i*.27;
+    }
+    const stone=gem(root,tint,2);
+    const pulse=flare(root,tint,-1.45,-.35,.7,3.73);
+    const embers=[];
+    for(let i=0;i<23;i++)embers.push(mesh(root,new T.OctahedronGeometry(.017+i%3*.021),basic(i%2?tint:0xf9ffff)));
+    add(t=>{
+      const u=reduced.matches?1:clamp((t-.89)/1.86,0,1),f=u*u*(3-2*u);
+      const wall=-cam.right*.81;
+      pulse.position.x=shards.position.x=wall;
+      stone.position.set(wall*(1-f),-.15+.64*Math.sin(f*3.14)+.12*Math.sin(t*1.93),5*f);
+      stone.rotation.set(.07*Math.sin(t),t*.96+f*2.79,.36+.07*Math.sin(t));
+      stone.scale.setScalar(.41+1.69*f);
+      pulse.material.opacity=(1-f)*(.4+Math.min(t*2.2,2.5));
+      embers.forEach((e,j)=>{
+        const k=j*29.41+t*.41,r=(.66+.72*Math.sin(j*12.3))*3.56*f;
+        e.position.set(stone.position.x+r*Math.cos(k),stone.position.y+r*Math.sin(k),stone.position.z-.61);
+        e.scale.setScalar(f*(.73+.49*Math.cos(t*4+j)));
+      });
+    });
+  }
+  function remote(add){
+    const drone=group(root);
+    oval(drone,0xcbd7db,0,0,0,.51,.51,.51,61);
+    band(drone,ink,.488,.057).rotation.x=1.33;
+    for(let j=0;j<6;j++){
+      const g=group(drone);g.rotation.y=j*tau/6;
+      oval(g,ink,0,0,.44,.215,.215,.114);band(g,gold,.144,.026,.54);
+      oval(g,basic(0xff8851),0,0,.546,.117,.117,.043);
+      flare(g,0xff6633,0,0,.56,.76);
+    }
+    band(drone,ice,.674,.014);
+    const spark=group(root);
+    flare(spark,0xffc863,0,0,0,2.28,1.5);
+    const bolt=mesh(spark,new T.CapsuleGeometry(.042,.45,4,8),basic(0xffeba1));
+    const tail=flare(spark,0xff7939,0,0,0,1.6,1.42);
+    add(t=>{
+      const [x,y]=trainingSites[Math.min(state.hit,4)];
+      const f=progress(t,state.strike,.332);
+      spark.visible=!!state.strike&&!reduced.matches;
+      spark.position.set(x,y,.91);
+      const sign=x>0?1:-1;
+      bolt.position.set(sign*3.3*f*f,-f*1.5,0);
+      bolt.rotation.z=sign*1.11;
+      tail.position.copy(bolt.position);
+      drone.position.set(x,y+.077*Math.sin(t*3),0);
+      drone.rotation.set(.13*Math.sin(t),.25*Math.cos(t),.22*Math.sin(t));
+      drone.visible=state.hit<5;
+    });
+  }
+  function holocron(add){
+    const cube=group(root),color=palette[state.crystal];
+    block(cube,ink,0,0,0,2.19,2.19,2.19);
+    for(let j=0;j<6;j++){
+      const side=group(cube);
+      if(j<4)side.rotation.y=j*tau/4;else side.rotation.x=j===4?tau/4:-tau/4;
+      block(side,0x164861,0,0,1.105,2.08,2.08,.042);
+      for(let k=0;k<4;k++){
+        const g=group(side);g.rotation.z=k*tau/4;
+        block(g,gold,0,1.055,1.143,2.164,.101,.094);
+        block(g,basic(color),0,.919,1.128,1.83,.025,.023);
+        block(g,brass,0,.768,1.143,.84,.116,.06);
+        block(g,gold,.67,.67,1.152,.877,.08,.092).rotation.z=.785;
+        block(g,basic(ice),.84,.84,1.161,.078,.078,.055);
+        for(let i=0;i<5;i++)block(g,basic(ice),.135*(i-2),.771,1.179,.042,i%2?.041:.085,.013);
+      }
+      band(side,gold,.572,.041,1.147);
+      band(side,basic(color),.47,.025,1.147);
+      mesh(side,new T.OctahedronGeometry(.384),basic(color),0,0,1.149);
+      flare(side,color,0,0,1.387,1.94);
+    }
+    add(t=>{cube.rotation.set(.39+state.tilt,t*.38+.71+state.yaw,.026);cube.position.y=.09*Math.sin(t*1.62)});
+  }
+  // Keep all the hit areas and puzzle states playable on devices without WebGL.
+  const images=new Map();
+  function flat(t){
+    const c=canvas.getContext('2d');
+    c.setTransform(2*unit,0,0,2*unit,width,height);
+    c.clearRect(-cam.right,-cam.top,2*cam.right,2*cam.top);
+    c.lineWidth=.043;c.strokeStyle='#f5ca7e';c.shadowColor='#85edff';c.shadowBlur=10;
+    function circle(x,y,r,fill){
+      c.beginPath();c.arc(x,y,r,0,tau);
+      if(fill){c.fillStyle=fill;c.fill()}
+      c.stroke();
+    }
+    function diamond(x,y,r,fill){
+      c.beginPath();c.moveTo(x,y-r);c.lineTo(x+.43*r,y);c.lineTo(x,y+r);c.lineTo(x-.43*r,y);c.closePath();
+      c.fillStyle=fill;c.fill();c.stroke();
+    }
+    if(kind==='sky'||kind==='arrival'||kind==='reveal'){
+      const reveal=kind==='reveal',key=reveal?'gem'+state.crystal:state.world;
+      if(!images.has(key)){
+        const img=new Image();images.set(key,img);img.onload=cue;
+        if(reveal)crystalSprite(state.crystal).then(src=>img.src=src).catch(()=>img.src=asset('art/kyber-5.webp'));
+        else img.src=asset('art/world-'+state.world+'.webp');
+      }
+      const img=images.get(key);
+      const f=reduced.matches?1:clamp((t-.85)/1.83,0,1);
+      const r=reveal?.42+1.95*f:(kind==='sky'?2.4:.88)*(1+state.flight**3*6);
+      if(reveal)c.translate((f-1)*1.45,0);
+      if(kind==='arrival')c.translate(0,1.03);
+      c.rotate(reveal?.11*Math.sin(t):state.yaw);
+      if(img.naturalWidth)c.drawImage(img,-r,-r,2*r,2*r);
+    }else if(kind==='courage'){
+      beaconSites.forEach(([x,y],i)=>{
+        circle(x,-y,.83,state.bits[i]?palette[state.colors[i]]:'#112739');
+        diamond(x,-y,.62,state.bits[i]?'#ffffff':palette[state.colors[i]]);
+      });
+    }else if(kind==='compassion'){
+      for(const x of [-.72,.72])circle(x,-1.33,.53,'#74b7c9');
+      circle(0,.55,1,'#78aabb');circle(0,-.59,1.12,'#9ad1d9');
+      for(const x of [-.48,.48]){circle(x,-.59,.26,'#051523');circle(x-.074,-.69,.06,'#ffffff')}
+      diamond(0,-.22,.12,'#110a18');
+      rockSites.forEach(([x,y],i)=>{if(!state.bits[i]){circle(x,-y,.86,'#293951');diamond(x,-y,.31,'#8ceeff')}});
+    }else if(kind==='wisdom'){
+      diamond(0,-2.62,.22,'#ffe49f');
+      for(let i=2;i>=0;i--){
+        const r=.817+i*.564,a=state.rings[i]*tau/4;
+        circle(0,0,r+.247,'#132738');circle(0,0,r-.22,'#050f19');
+        diamond(r*Math.sin(a),-r*Math.cos(a),.21,state.rings[i]%4?'#ffd577':'#8ceeff');
+      }
+    }else if(kind==='training'){
+      const at=trainingSites[state.hit];
+      if(at){circle(at[0],-at[1],.56,'#45637e');circle(at[0],-at[1],.26,'#ff6432')}
+    }else{
+      c.rotate(state.yaw+.44);c.fillStyle='#102436';c.fillRect(-1.5,-1.5,3,3);
+      for(const r of [1.5,1.32,.92])c.strokeRect(-r,-r,r*2,r*2);
+      diamond(0,0,.83,palette[state.crystal]);
+    }
+  }
+  return {show,cue,stop};
+}

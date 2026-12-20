@@ -443,11 +443,10 @@ dialog .primary{width:100%;height:48px;font-size:14px}
 .name-field{position:relative}
 #bot-name{padding-right:44px}
 #rename{position:absolute;width:44px;right:0;inset-block:0;color:var(--ice)}
-#worlds,.cells,#play{display:flex;gap:10px;justify-content:center}
-#worlds button,.cell{flex:1;flex-direction:column;min-width:0;gap:11px;padding:15px 0;border-radius:10px;color:#cfdfec;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 36%,#29384877,transparent 75%),#101923}
-#worlds canvas{width:min(88%,9vh,86px);height:auto;filter:drop-shadow(0 0 7px var(--planet))}
-#worlds button:hover,.cell:hover{border-color:#5a91af}
-#worlds button[aria-pressed=true],.cell[aria-pressed=true]{background:linear-gradient(#123041,#0b1e2d);border-color:var(--ice);color:var(--ice);box-shadow:0 0 15px #3bdef620,inset 0 0 24px #2acbff20}
+.cells,#play{display:flex;gap:10px;justify-content:center}
+.cell{flex:1;flex-direction:column;min-width:0;gap:11px;padding:15px 0;border-radius:10px;color:#cfdfec;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 36%,#29384877,transparent 75%),#101923}
+.cell:hover{border-color:#5a91af}
+.cell[aria-pressed=true]{background:linear-gradient(#123041,#0b1e2d);border-color:var(--ice);color:var(--ice);box-shadow:0 0 15px #3bdef620,inset 0 0 24px #2acbff20}
 .cell{flex-direction:row;font-size:18px;padding:25px 0;max-width:215px;touch-action:none}
 .cell svg{width:32px;height:32px}
 .cell[aria-pressed=true] svg{filter:drop-shadow(0 0 9px #3cdfff);fill:currentColor}
@@ -472,8 +471,7 @@ dialog .primary{width:100%;height:48px;font-size:14px}
 #fleet-close{margin-left:auto}
 @media(max-width:1120px){
   .sequence{font-size:16px;grid-template-columns:.93fr 1.5fr minmax(176px,.73fr);gap:20px}
-  #worlds,#play{gap:6px}
-  #worlds button{font-size:14px}
+  #play{gap:6px}
   #play button{padding:0 8px;gap:6px;font-size:16px}
   #bot-info{gap:8px;font-size:15px}
   #bot-channels label{gap:5px}
@@ -504,8 +502,6 @@ dialog .primary{width:100%;height:48px;font-size:14px}
   .sequence legend{margin:0 0 7px}
   .sequence>button{min-height:49px}
   .sequence input{min-height:41px}
-  #worlds button{gap:4px;padding:9px 0;font-size:clamp(12px,3.55vw,16px)}
-  #worlds canvas{width:clamp(48px,7vh,78px)}
   #link-up .cell{padding:20px 0}
   #link-up legend{margin:0 auto 10px}
   #bay .actions .primary,.sequence>.primary{font-size:14px}
@@ -536,9 +532,6 @@ dialog .primary{width:100%;height:48px;font-size:14px}
   .sequence label,.sequence p{margin:6px 0}
   .sequence>button{min-height:42px}
   .sequence>button.primary,#bay .actions .primary{font-size:12px;gap:4px}
-  #worlds{gap:3px}
-  #worlds button{font-size:12px;gap:4px;padding:9px 0}
-  #worlds canvas{width:min(90%,48px)}
   #play button,.cell{font-size:15px;gap:4px}
   .cell{padding:15px 0}
   .cell svg{width:21px}
@@ -554,7 +547,6 @@ dialog .primary{width:100%;height:48px;font-size:14px}
   #bot-channels input{width:19px;height:19px}
   #bot-info>span{display:none}
   .sequence>button.primary{letter-spacing:0;font-size:11px}
-  #worlds button{font-size:10px}
   #to-forge,#to-bay{padding:0 9px;font-size:14px}
 }
 #bot-channels{display:grid;gap:10px;margin-bottom:20px}
@@ -617,3 +609,234 @@ header h1{white-space:nowrap}
 @media(max-width:396px){#bot-tools .rotate-hint{display:none}}
 #bot-options .part img.droid-finish,#grid .part img.droid-finish{height:71%;width:88%;object-fit:contain}
 .droid-finish:not([src]){background:radial-gradient(circle at center,var(--tint) 0 18%,var(--accent) 19% 22%,transparent 23%)}
+
+/* The ceremony */
+#traits{display:flex;gap:6px;margin-top:12px}
+#traits button{flex:1;border-radius:6px;border:1px solid var(--line);padding:6px;font-size:16px;color:#cedce9}
+#traits [aria-pressed=true],#routes [aria-current]{border-color:var(--ice);color:var(--ice);background:#153548}
+#depart{display:grid;gap:8px}
+#depart .primary{min-height:50px;font-size:14px;letter-spacing:.055em}
+#next-forge{min-height:35px;color:var(--ice)}
+#practice{position:absolute;right:var(--gap);bottom:78px;padding:0 14px;color:#031f2a;background:var(--ice);border-color:#cdf6ff}
+#practice svg{width:16px}
+#voyage{
+  position:relative;isolation:isolate;min-height:610px;--sky:#98e4ff;
+  background:#030811;text-shadow:0 2px 7px #000c;align-items:center;
+}
+#voyage:before,#voyage:after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none}
+#voyage:before{background:url(art/cavern.webp) center center / 100% 100% no-repeat}
+#voyage[data-scene=sky]:before{background-image:url(art/deep-space.webp);background-size:cover}
+#voyage[data-scene=training]:before{
+  background-image:url(art/temple.webp);background-size:cover;
+}
+#voyage:after{
+  z-index:-1;background:linear-gradient(#010611e8,#0309168c 19%,transparent 39%,transparent 65%,#031221bf 84%,#040b13 100%),
+  radial-gradient(ellipse at center,#04142666,transparent 65%);
+}
+#voyage[data-scene=sky]:after{background:linear-gradient(#0205109c,transparent 30%,transparent 50%,#020711de 77%,#050e17),radial-gradient(ellipse 43% 54% at 50% 40%,color-mix(in srgb,var(--sky) 20%,transparent),transparent)}
+#voyage header{position:static;width:100%;flex:none;padding:max(22px,env(safe-area-inset-top)) var(--gap) 0}
+#voyage h1 svg{width:40px;height:40px;color:var(--ice);filter:drop-shadow(0 0 10px #3bb7ff55)}
+#mission,#world-card{text-align:center;position:relative;padding:0 var(--gap);z-index:1;pointer-events:none}
+#mission{margin-top:clamp(14px,3vh,37px);width:100%;max-width:1100px}
+#mission h2,#world-card h2{display:block;outline:0;overflow-wrap:anywhere;text-wrap:balance;line-height:1.22;letter-spacing:.105em}
+#mission h2{font-size:clamp(22px,2.55vw,42px)}
+#mission-detail,#terrain{font-size:clamp(18px,1.42vw,24px);margin-top:9px;color:#daedf7;display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:.032em;text-wrap:balance;line-height:1.18}
+#mission-detail:empty{display:none}
+#voyage[data-scene=sky] #mission-detail{font-size:16px;color:#c6d2df}
+#mission-detail svg{width:23px;height:23px}
+#mission .eyebrow,#region{letter-spacing:.265em;color:#ffda98}
+#mission .eyebrow:before,#mission .eyebrow:after{content:"";display:inline-block;width:42px;height:1px;vertical-align:middle;background:linear-gradient(90deg,transparent,currentColor);margin:0 15px 4px}
+#mission .eyebrow:after{transform:rotate(180deg)}
+#space-stage{width:100%;position:relative;min-height:0;flex:1;touch-action:none;isolation:isolate}
+#cosmos{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#voyage:is([data-scene=sky],[data-scene=arrival],[data-scene=oath],[data-scene=holocron]) #space-stage{cursor:grab}
+#planet-controls{display:flex;align-items:center;justify-content:space-between;width:min(93%,820px,83vh);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+#planet-controls button{pointer-events:auto;width:48px;height:48px;border-color:#b6dcff55;backdrop-filter:blur(8px)}
+#planet-controls svg{width:24px;height:24px}
+#galaxy{width:100%;flex:none}
+#world-card{margin:0 auto clamp(15px,2.8vh,28px)}
+#region{color:var(--sky);margin-bottom:4px}
+#planet-name{font-size:clamp(27px,3vw,46px);text-shadow:0 0 28px color-mix(in srgb,var(--sky) 46%,transparent)}
+#terrain{margin-top:3px;font-size:18px;color:#ccd8e9}
+#navigation,#log{background:linear-gradient(142deg,#0c1c2be6,#07111bf2 70%);border:1px solid #a8d7f331;border-radius:16px;box-shadow:0 14px 44px #02060999;backdrop-filter:blur(16px)}
+#navigation{margin:0 auto max(25px,env(safe-area-inset-bottom));padding:14px 18px;width:min(94%,1060px);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px}
+#chart,#landing,#planets{display:flex;min-width:0;gap:9px;align-items:center}
+#planets{gap:7px;padding:5px;overflow:auto;scrollbar-width:thin;scrollbar-color:#405e72 transparent;position:relative}
+.planet{flex-direction:column;gap:6px;font-size:16px;border:1px solid var(--line);border-radius:9px;padding:11px 3px;line-height:1.1;background:#131f2d94;color:#d7e2f3}
+.planet img{width:70%;max-width:91px;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 0 6px #6ba3ff29)}
+#planets .planet{width:84px;flex:none;padding:7px 1px;font-size:14px}
+#planets img{width:45px}
+.planet[aria-pressed=true]{border-color:var(--ice);color:var(--ice);box-shadow:inset 0 0 22px #5bcfff26;background:#132a38}
+#all-worlds{flex:none;padding:0 13px;font-size:16px;gap:6px;height:48px;color:var(--ice);border-color:#7dd8fa63}
+#landing label,#landing input,#promise input{font-size:17px;letter-spacing:.03em}
+#landing label{white-space:nowrap;color:#ccdeed}
+#landing input,#promise input{width:142px;min-width:0;border:1px solid #acdbff41;background:#030a14c4;height:48px;border-radius:7px;padding:4px 11px}
+#land,#commands .primary{font-size:14px;letter-spacing:.08em;min-height:48px;padding:0 20px}
+#land svg,#commands .primary svg{width:18px}
+#voyage.flying #space-stage{pointer-events:none;z-index:4}
+#voyage.flying:after{z-index:5;background:radial-gradient(ellipse,#fff,#c3e6ff 40%,#83c9f4);animation:entry 1.32s both}
+#voyage.flying :is(#galaxy,#planet-controls,#mission,#chapters){opacity:0;pointer-events:none}
+@keyframes entry{0%,48%{opacity:0}100%{opacity:1}}
+#star-map{width:min(96%,780px);max-height:92dvh;overflow:auto;padding:0 20px 20px}
+#star-map .dialog-heading{position:sticky;top:0;background:#0e1d2bf7;padding:16px 0;margin:0 0 6px;z-index:1}
+#destinations{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+#directory .dialog-heading,#star-map .dialog-heading{justify-content:space-between}
+#routes{display:grid;gap:8px}
+#routes button{justify-content:flex-start;height:48px}
+#routes button svg:last-of-type{margin-left:auto}
+#log{display:flex;gap:22px;align-items:center;position:relative;margin:0 auto max(28px,env(safe-area-inset-bottom));width:min(92%,960px);padding:14px 23px;min-height:128px}
+#guide{position:relative;flex:none;width:clamp(96px,12vh,126px);aspect-ratio:1}
+#guide #bot{pointer-events:none}
+#guide>span{position:absolute;bottom:1px;right:0;color:var(--ice)}
+#guide:before{content:"";border:1px solid #83ecff85;box-shadow:0 0 16px #6be9ff40,inset 0 0 22px #6be9ff30;width:87%;height:17%;position:absolute;bottom:4%;border-radius:50%}
+#speech{flex:1;min-width:0;overflow-wrap:anywhere}
+#words{font-size:clamp(18px,1.42vw,22px);line-height:1.23}
+#speaker{margin-bottom:6px;letter-spacing:.16em}
+#commands{display:flex;flex-direction:column;gap:7px}
+#commands .outline{background:#101f2f;color:#bcebff;min-width:126px}
+#commands:empty{display:none}
+#promise{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#promise input{width:100%;grid-column:1 / -1}
+#promise button{padding:0 11px}
+#promise button:disabled{color:var(--ice);border-color:var(--ice);opacity:1}
+#targets{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+.target{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;pointer-events:auto;touch-action:none}
+.target>span{position:absolute;top:98%;letter-spacing:.08em;line-height:1.1;font-size:16px;padding:6px 16px;color:#e0f5ff;background:#031423d9;border:1px solid #a7dbff80;border-radius:22px}
+.target:disabled{opacity:1}
+.target:disabled span{color:var(--ice);border-color:var(--ice)}
+.target.pointed,.target:focus-visible{outline:2px dashed var(--ice);outline-offset:2px;box-shadow:0 0 30px #83f7ffb0}
+.target.pointed>span{background:#70eaff;color:#000}
+#projection{position:absolute;bottom:7%;left:max(3%,calc(50% - 406px));z-index:4;color:var(--beam);background:repeating-linear-gradient(transparent 0 3px,currentColor 3px 4px);filter:drop-shadow(0 0 12px var(--beam));pointer-events:none}
+#projection:after{content:"";position:absolute;left:-10%;width:120%;height:158%;top:93%;background:linear-gradient(transparent,currentColor);clip-path:polygon(0 0,100% 0,50% 100%);opacity:.5}
+#projection svg{display:block;width:72px;height:72px}
+#space-stage #view{width:var(--side);height:var(--side);left:calc(50% - var(--side)*.15);top:calc(50% - var(--side)*.15);transform-origin:15% 50%;transform:rotate(var(--angle));transition:transform .19s cubic-bezier(.23,.77,.31,1);pointer-events:none}
+#voyage[data-scene=training] #cosmos{z-index:1}
+#voyage[data-scene=training] #targets{z-index:2}
+@media(hover:hover){
+  .planet:hover,#traits button:hover{color:var(--ice);border-color:#7daabf}
+  .target:not(.dial):hover>span{border-color:var(--ice);color:var(--ice)}
+  .dial:enabled:hover{outline:1px solid #aeeeffa1}
+}
+@media(max-width:900px){
+  #navigation{grid-template-columns:1fr;gap:11px;padding:10px 15px 16px;max-width:650px}
+  #landing input{flex:1}
+  #landing button{width:34%}
+  #log{max-width:660px;gap:14px;padding:12px 15px}
+  #voyage:before{background-size:max(158%,90vh) 100%}
+  #voyage[data-scene=training]:before{background-size:max(158%,100vh) 100%}
+  #voyage[data-scene=sky]:before{background-size:cover}
+  #mission h2{font-size:clamp(19px,4.1vw,30px)}
+}
+@media(max-width:790px) and (orientation:portrait),(max-width:559px){
+  #forge #library{width:36px;height:36px;padding:0;font-size:0;gap:0;border-radius:50%}
+  #practice{bottom:58px;font-size:14px;padding:0 10px;height:36px;gap:2px}
+  #voyage header{padding-top:max(15px,env(safe-area-inset-top))}
+  #voyage h1 svg{width:29px;height:32px}
+  #voyage h1{font-size:clamp(12px,3.4vw,19px);letter-spacing:.075em;gap:7px}
+  #chapters{font-size:15px;height:36px;padding:0 10px;gap:6px}
+  #chapters svg,#all-worlds svg{width:16px}
+  #mission .eyebrow:before,#mission .eyebrow:after{width:20px;margin:0 8px 4px}
+  #mission{margin-top:clamp(19px,4.3vh,38px);padding:0 12px}
+  #mission .eyebrow{font-size:13px;letter-spacing:.19em;margin-bottom:8px}
+  #mission h2{letter-spacing:.075em}
+  #mission-detail{font-size:17px;max-width:390px;margin:8px auto 0}
+  #planet-controls{width:95%}
+  #planet-controls button{width:38px;height:38px}
+  #world-card{margin-bottom:15px}
+  #navigation{width:100%;margin:0;border-radius:0;border-inline:0;padding:9px var(--gap) max(15px,env(safe-area-inset-bottom));gap:7px}
+  #planets .planet{width:75px;font-size:13px}
+  #chart{gap:6px}
+  #planets{margin-left:-5px}
+  #all-worlds{flex-direction:column;height:71px;font-size:14px;padding:0 12px}
+  #landing label{font-size:15px}
+  #landing button{padding:0 8px}
+  #landing input{width:70px}
+  #log{display:grid;grid-template-columns:auto 1fr;margin:0;border-radius:0;border-width:1px 0 0;width:100%;max-width:100%;gap:12px;padding:13px var(--gap) max(16px,env(safe-area-inset-bottom))}
+  #guide{width:clamp(83px,22vw,119px);margin-left:-5px}
+  #speaker{font-size:12px;margin-bottom:4px}
+  #words{font-size:17px}
+  #commands{grid-column:1 / -1;flex-direction:row;flex-wrap:wrap}
+  #commands button{flex:1;font-size:15px;min-height:46px;padding:0 10px}
+  #commands .primary{font-size:13px;padding:0 12px;letter-spacing:.045em}
+  #commands .primary+.outline{flex:0 1 auto}
+  #promise{width:100%}
+  #voyage[data-scene=arrival] #speech{grid-column:1 / -1;text-align:center;padding:5px 0}
+  #star-map{padding:0 11px 12px}
+  #star-map h2{font-size:14px;letter-spacing:.08em}
+  #destinations{grid-template-columns:repeat(4,1fr);gap:6px}
+  #destinations .planet{font-size:clamp(11px,3.4vw,16px)}
+  #depart{grid-template-columns:1fr 1fr;align-items:center}
+  #to-cave{grid-column:2;grid-row:1}
+  #next-forge{grid-column:1;grid-row:1;font-size:14px}
+  #traits button{padding:8px}
+  #projection svg{width:48px;height:48px}
+}
+@media(max-width:440px){
+  #forge #to-bay{width:36px;height:36px;border-radius:50%;font-size:0;gap:0;padding:0}
+  #forge #to-bay span{display:block}
+  #forge #to-bay svg{width:20px}
+  #voyage:before{background-size:150% 100%}
+  #commands .primary+.outline{min-width:0}
+}
+@media(max-width:375px){
+  #chapters{width:36px;border-radius:50%;font-size:0;gap:0}
+  #commands button{white-space:normal}
+  #commands .primary svg,#to-cave svg{display:none}
+  #mission .eyebrow:before,#mission .eyebrow:after{display:none}
+  #mission h2{font-size:17px}
+  #commands .primary{font-size:12px}
+  #next-forge{font-size:13px}
+}
+@media(max-height:710px){
+  #navigation{padding-block:6px max(10px,env(safe-area-inset-bottom));margin-bottom:0}
+  #planets img{width:35px}
+  #planet-name{font-size:24px}
+  #terrain{font-size:16px}
+  #world-card{margin-bottom:8px}
+  #voyage header{padding-top:max(10px,env(safe-area-inset-top))}
+  #mission{margin-top:10px}
+  #mission h2{font-size:clamp(17px,3.8vw,24px)}
+  #mission-detail{font-size:16px;margin-top:5px}
+  #voyage .eyebrow{margin-bottom:5px}
+  #log{padding-block:8px max(10px,env(safe-area-inset-bottom));gap:9px}
+}
+@media(max-height:560px) and (orientation:landscape) and (min-width:560px){
+  #voyage{min-height:354px}
+  #planet-controls button{width:35px;height:35px}
+  #mission{position:absolute;top:62px;left:3%;width:30%;padding:0 4px}
+  #mission .eyebrow{font-size:11px}
+  #mission .eyebrow:before,#mission .eyebrow:after{display:none}
+  #mission h2{font-size:16px}
+  #mission-detail,#voyage[data-scene=sky] #mission-detail{font-size:13px}
+  #planet-controls{width:34%}
+  #world-card{position:absolute;top:78px;right:0;width:32%;padding:0 5px}
+  #planet-name{font-size:17px}
+  #navigation{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:2px 10px;width:100%;border-radius:0}
+  #landing input{width:120px}
+  #landing label{display:none}
+  #landing button{width:auto}
+  #log{margin-bottom:0;width:100%;border-radius:0;min-height:0}
+  #guide{width:76px}
+  #words{font-size:15px}
+  #commands .primary,#commands .outline{min-height:38px;height:38px;font-size:13px;padding:0 12px}
+  #speaker{font-size:12px}
+  #depart .primary{min-height:39px;font-size:11px}
+  #next-forge{font-size:12px}
+  #practice{bottom:43px;height:29px}
+  #traits button{padding:3px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+  #voyage.flying:after{animation:none}
+}
+/* Keep the arrival vista at the center of every screen. */
+#voyage:is([data-scene=arrival],[data-scene=oath],[data-scene=holocron]):before{
+  width:max(100%,102dvh);left:50%;transform:translateX(-50%);
+  background:var(--hall) var(--window-x) var(--window-y) / 202% 202% no-repeat;
+}
+#voyage:is([data-scene=arrival],[data-scene=oath],[data-scene=holocron]):after{
+  background:linear-gradient(#010712f0,#010615a8 19%,#02081805 40%,#02081806 63%,#010917cf 87%,#020913);
+}
+#voyage:is([data-scene=oath],[data-scene=holocron]):before{filter:saturate(.72) brightness(.53)}
+#promise button{position:relative}
+#promise .sealed:after{content:"✓";position:absolute;right:7px}
+#voyage[data-scene=sky] #cosmos{-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}

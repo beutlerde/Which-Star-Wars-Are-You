@@ -103,7 +103,7 @@ function setHum() {
 }
 function soundIcon(){
   const label=muted?'Enable sound':'Mute sound';
-  for(const btn of [$('sound'),$('bot-sound')]){
+  for(const btn of [$('sound'),$('bot-sound'),$('voyage-sound')]){
     btn.innerHTML=icon(muted?'mute':'sound');
     btn.title=label;
     btn.setAttribute('aria-label',label);

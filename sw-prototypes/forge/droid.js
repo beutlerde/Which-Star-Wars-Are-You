@@ -1,11 +1,6 @@
 // Keep the ceremony local. The only information in a share link is the room.
 (()=>{
-  const worlds=[
-    ['Tatooine',0,'#ffc379','Twin suns'],
-    ['Naboo',1,'#53e2a0','Lake country'],
-    ['Coruscant',2,'#b491ff','City lights'],
-    ['Mandalore',5,'#9ad6ff','Crystal plains']
-  ];
+  const worlds=journeyWorlds;
   const parts={
     body:['R2-D2','BB-9E','Crawler','Scout probe','Walker','Hauler','C-3PO','B1 battle','Pit droid','Gonk','Mouse','K-2SO',
       'BB-8','Chopper','IG-11','HK-47','BD-1','D-O','L3-37','Probe','B2 super','Droideka','B1 security','2-1B','R5 unit',
@@ -32,42 +27,6 @@
   const canvas=$('bot'),hangar=$('hangar'),buddy=$('buddy');
   const cells=[...document.querySelectorAll('.cell')];
 
-  // Each homeworld has its own surface, atmosphere and terminator.
-  function planet(canvas,id){
-    const ctx=canvas.getContext('2d'),r=90;
-    canvas.width=canvas.height=r*2;
-    const pixels=ctx.createImageData(r*2,r*2);
-    const tones=[[[167,96,53],[255,223,159]],[[16,87,155],[117,177,91]],
-      [[42,49,99],[160,147,177]],[[56,120,155],[210,231,248]]];
-    const [low,high]=tones[id];
-    const hash=(x,y)=>Math.abs(Math.sin(x*155.13+y*384.39)*45235.45)%1;
-    const mix=(a,b,k)=>a+(b-a)*k;
-    function noise(x,y){
-      const X=Math.floor(x),Y=Math.floor(y);
-      return mix(mix(hash(X,Y),hash(X+1,Y),x-X),mix(hash(X,Y+1),hash(X+1,Y+1),x-X),y-Y);
-    }
-    for(let py=0;py<r*2;py++)for(let px=0;px<r*2;px++){
-      const x=(px-r)/r,y=(py-r)/r,z2=1-x*x-y*y;
-      if(z2<0)continue;
-      const z=Math.sqrt(z2),u=Math.atan2(x,z)+3,v=Math.asin(y)+u*.3;
-      const light=clamp(.56*z-.55*x-.65*y,0,1);
-      const rim=(1-z)**3;
-      let f=0;
-      for(let s=3;s<130;s*=2)f+=noise(u*s,v*s)*(1.7/s)**.89;
-      const cloud=Math.max(0,noise(u*7,(v+.2*f)*18)+.25*f-.76);
-      if(id===0)f=.6*f+.27*noise(u*2,12*v+4*f);
-      if(id===1)f=clamp((f-.595)*14,0,1);
-      const street=id===2&&(hash(Math.floor(u*50),Math.floor(v*70))>.87||Math.sin(v*120)>.986);
-      for(let k=0;k<3;k++){
-        const ground=mix(low[k],high[k],f)+cloud*(id===1?290:100);
-        const glow=street?[238,160,56][k]*(1-light):0;
-        pixels.data[(py*2*r+px)*4+k]=ground*(.14+1.05*light)+glow+rim*(k*22+55+65*light);
-      }
-      pixels.data[(py*2*r+px)*4+3]=Math.min(255,z2*16000);
-    }
-    ctx.putImageData(pixels,0,0);
-  }
-
   function valid(row){
     return row&&typeof row.name==='string'&&typeof row.pilot==='string'&&typeof row.id==='string'&&
       Number.isInteger(row.world)&&worlds[row.world]&&
@@ -75,7 +34,21 @@
       paints.every(k=>/^#[0-9a-f]{6}$/i.test(row[k]));
   }
   function loadFleet(){
-    try{return JSON.parse(localStorage.getItem(storage)).filter(valid)}catch{return []}
+    try{
+      return JSON.parse(localStorage.getItem(storage)).filter(valid).map(row=>{
+        const m=row.memory;
+        if(!m||typeof m!=='object')return row;
+        const crystal=i=>Number.isInteger(i)&&i>=0&&i<crystals.length;
+        const ok=categories.every(k=>Number.isInteger(m.saber?.[k])&&m.saber[k]>=0&&m.saber[k]<catalog[k].length-1);
+        if(!ok)delete m.saber;
+        else m.saber.paint=validPaint(m.saber.paint);
+        if(!crystal(m.gem))delete m.gem;
+        if(!crystal(m.chosen))delete m.chosen;
+        if(!Number.isInteger(m.level)||m.level<0||m.level>4)m.level=0;
+        if(typeof m.note!=='string')delete m.note;
+        return row;
+      });
+    }catch{return []}
   }
   function saveFleet(){
     try{localStorage.setItem(storage,JSON.stringify(fleet));return true}
@@ -122,20 +95,20 @@
   }
   function drawBot(now){
     request=0;
-    const mini=mode==='forge';
-    if(!machine||document.hidden||(mini&&!active))return;
+    const mini=mode==='forge'||mode==='journey';
+    if(!machine||document.hidden||(mode==='forge'&&!active)||!canvas.clientWidth)return;
     const still=reduced.matches,elapsed=(now-started)/1000;
     const u=clamp(elapsed/(action==='spin'?1.32:1.78),0,1),curve=u*u*(3-2*u);
     const happy=action&&u<1?Math.min(1,u*5,(1-u)*4):0;
     const waking=clamp((now-wakeTime)/660,0,1);
-    const sleep=mode==='arrival'||mode==='link-up'?1:mode==='waking'&&!still?1-waking:0;
+    const sleep=mode==='link-up'?1:mode==='waking'&&!still?1-waking:0;
     const spin=action==='spin'&&!still?curve*Math.PI*2:0;
     const lift=still?0:Math.sin(Math.PI*u)*happy*(action==='spin'?.34:.16);
     const swap=still?0:Math.pow(1-clamp((now-partChange)/410,0,1),2)*.35;
     if(mode==='builder'&&category==='finish'&&pendingFinishes.length&&!sheet)paintPreviews();
     machine.render({w:canvas.clientWidth,h:canvas.clientHeight,t:still?0:now*.001,yaw:mini?.31:yaw,
       zoom:mini?1:zoom,pitch:mini?0:pitch,look:mini?.63:look,sleep,joy:still?Number(action!==''&&u<1):happy,
-      wave:still?0:happy,spin,lift,swap,which:partKey,mini,energy:mini&&power?palette[build.crystal]:null});
+      wave:still?0:happy,spin,lift,swap,which:partKey,mini,energy:mode==='forge'&&power?palette[build.crystal]:null});
     clearTimeout(nextFrame);
     if(!still||action&&u<1)nextFrame=setTimeout(cue,mini&&u===1?100:32);
   }
@@ -158,7 +131,7 @@
   };
   function interact(){
     if(mode==='builder'||mode==='bond')react();
-    else if(mode==='arrival'||mode==='link-up')tone(220,370,.24,.065);
+    else if(mode==='link-up')tone(220,370,.24,.065);
   }
   canvas.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return;
@@ -399,35 +372,29 @@
     fitPart('finish',Math.floor(Math.random()*finishes.length));showParts(category);resetPose();react('spin');
   };
 
-  function chooseWorld(i){
-    bot.world=i;
-    bot.light=palette[worlds[i][1]];
-    worldChosen=true;
-    [...$('worlds').children].forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
-    $('signal').textContent=worlds[i][3]+' signal received';
-    refresh();
+  function setTrait(value){
+    bot.trait=value;
+    [...$('traits').children].forEach((btn,i)=>btn.setAttribute('aria-pressed',String(value===traits[i])));
   }
-  worlds.forEach(([world,crystal,tint],i)=>{
-    const btn=document.createElement('button'),image=document.createElement('canvas');
-    btn.type='button';planet(image,i);btn.append(image,world);
-    btn.style.setProperty('--planet',tint+'69');
-    btn.onclick=()=>{chooseWorld(i);tone(280,crystals[crystal][1]*9,.4,.065)};
-    $('worlds').append(btn);
+  [...$('traits').children].forEach((btn,i)=>{
+    btn.onclick=()=>{
+      if(mode!=='link-up')return;
+      setTrait(traits[i]);
+      $('signal').textContent=['Ready for adventure','Always asking why','Loves a good joke'][i];
+      react(i===2?'spin':'wave',false);chirp([2,3,1][i]);
+    };
   });
   function step(next){
     clearTimeout(timer);
     mode=next;
-    for(const name of ['arrival','builder','link-up','bond'])$(name).hidden=name!==next&&!(name==='link-up'&&next==='waking');
+    for(const name of ['builder','link-up','bond'])$(name).hidden=name!==next&&!(name==='link-up'&&next==='waking');
     $('bot-tools').hidden=next!=='builder';
     $('signal').textContent='';
     hangar.classList.toggle('charging',next==='waking');
     resetPose();
-    if(next==='arrival'){
-      $('pilot').value=bot.pilot==='Captain'?'':bot.pilot;
-      chooseWorld(bot.world);
-    }
     if(next==='builder')showParts(category);
     if(next==='link-up'){
+      setTrait(personality(bot));
       $('bot-name').value=bot.name;
       $('bot-name').disabled=$('rename').disabled=$('rebuild').disabled=false;
       for(const cell of cells){cell.setAttribute('aria-pressed',false);cell.disabled=false}
@@ -438,16 +405,13 @@
       $('signal').textContent='Companion online';
       $('paired').textContent=worlds[bot.world][0]+'  /  '+parts.body[bot.body];
       $('hello').textContent='Hi, '+bot.pilot+'! I’m '+bot.name+'.';
-      $('first-words').textContent='Take me to the forge. My lights will match your blade!';
+      $('first-words').textContent=welcome(bot);
       react('wave');
     }
     refresh();
   }
-  $('arrival').onsubmit=e=>{
-    e.preventDefault();bot.pilot=$('pilot').value.trim()||'Captain';
-    step('builder');tone(248,745,.42,.056);
-  };
-  $('back-worlds').onclick=()=>step('arrival');
+  $('back-worlds').onclick=()=>{location.hash='ceremony'};
+  $('to-cave').onclick=()=>{location.hash='trials'};
   $('wake').onclick=()=>{step('link-up');tone(440,110,.37,.057)};
   $('rename').onclick=()=>{
     const pool=names.filter(n=>n!==$('bot-name').value);
@@ -489,7 +453,7 @@
   $('another').onclick=()=>{
     $('hangar-list').close();
     bot=fresh();category='body';
-    step('arrival');
+    location.hash='ceremony';
   };
   function listFleet(){
     const list=$('robots');list.replaceChildren();
@@ -508,7 +472,7 @@
       del.onclick=()=>{
         if(!del.dataset.confirm){del.textContent='Remove?';del.dataset.confirm=1;return}
         fleet=fleet.filter(d=>d.id!==row.id);saveFleet();active=fleet[0];
-        if(row.id===bot.id){bot={...active||fresh()};step(active?'bond':'arrival')}
+        if(row.id===bot.id){bot={...active||fresh()};step(active?'bond':'builder')}
         listFleet();
       };
       line.append(load,del);list.append(line);
@@ -521,38 +485,69 @@
     $('transmission').textContent=text;
     bubbleTimer=setTimeout(()=>$('transmission').textContent='',2700);
   }
-  buddy.onclick=()=>{react();say(active.name+' reporting for duty, '+active.pilot+'!')};
+  buddy.onclick=()=>{
+    react(personality(active)==='Goofy'?'spin':'wave');
+    say(active.memory?.rescued?'Remember that little glider we saved, '+active.pilot+'?':active.name+' reporting for duty, '+active.pilot+'!');
+  };
   window.addEventListener('kyberchange',()=>{
     if(mode==='forge'&&active)react('wave',false);
   });
   $('ignite').addEventListener('click',()=>{
     forgeTouched=true;
     if(!active||mode!=='forge')return;
-    if(power){react('spin');say('Rise, '+active.pilot+'!')}
+    $('practice').hidden=!power;
+    if(power){react('spin');say('Ready to train, '+active.pilot+'?')}
     else{say('');react('wave',false)}
   });
   $('forge').addEventListener('click',e=>{
     if(e.target.closest('#options,#randomize,#save,#library,#colors'))forgeTouched=true;
   });
+  function fitCrystal(crystal){
+    if(power)$('ignite').click();
+    openPaint(false);home();select({...build,crystal},'crystal');switchTab('crystal');
+    worldChosen=false;forgeTouched=true;
+  }
+  const story=createJourney({
+    getBot:()=>bot,pair,react,fitCrystal,
+    land(world,pilot){
+      if(bot.id&&(world!==bot.world||pilot!==bot.pilot)){
+        // Start a separate journey and preserve the current design.
+        bot={...bot,id:'',memory:undefined};
+      }
+      Object.assign(bot,{world,pilot,light:palette[worlds[world][1]]});
+      worldChosen=true;
+    }
+  });
+  $('practice').onclick=()=>{location.hash='training'};
   function room(){
-    const inBay=['#ceremony','#droid','#droid-finish','#c3po'].includes(location.hash);
-    if(location.hash==='#ceremony'&&bot.id)bot=fresh();
-    if(location.hash==='#c3po'){
+    const route=location.hash.slice(1)||(location.protocol==='file:'?'ceremony':'forge');
+    const inBay=['droid','droid-finish','c3po'].includes(route);
+    const traveling=['ceremony','trials','training','oath','holocron'].includes(route);
+    story.stop();
+    viewCanvas.tabIndex=0;viewCanvas.removeAttribute('aria-hidden');
+    if(route==='c3po'){
       const [head,optic,gear,finish,shell,stripe]=droidKits[6];
       bot={...fresh(),body:6,head,optic,gear,finish,shell,stripe,name:'C-3PO'};
     }
-    $('forge').hidden=inBay;$('bay').hidden=!inBay;
+    $('forge').hidden=inBay||traveling;$('bay').hidden=!inBay;
     setHum();clearTimeout(timer);resetPose();say('');
-    if(inBay){
+    if(traveling){
+      mode='journey';
+      $('guide').append(canvas);canvas.tabIndex=-1;canvas.setAttribute('aria-hidden',true);
+      if(route==='training'&&!forgeTouched&&bot.memory?.saber)select({...bot.memory.saber},'all');
+      story.open(route);
+      if(route!=='ceremony')refresh();
+    }else if(inBay){
       $('mount').append(canvas);canvas.tabIndex=0;canvas.removeAttribute('aria-hidden');
-      category=location.hash==='#droid-finish'?'finish':'body';
-      step(location.hash==='#ceremony'?'arrival':'builder');
-      if(location.hash==='#c3po')react('wave',false);
+      category=route==='droid-finish'?'finish':'body';
+      step('builder');
+      if(route==='c3po')react('wave',false);
     }else{
-      mode='forge';buddy.hidden=!active;
+      mode='forge';buddy.hidden=!active;$('practice').hidden=!active||!power;
       if(active){
-        buddy.append(canvas);canvas.tabIndex=-1;canvas.setAttribute('aria-hidden',true);
+        bot={...active};buddy.append(canvas);canvas.tabIndex=-1;canvas.setAttribute('aria-hidden',true);
         buddy.setAttribute('aria-label','Talk to '+active.name);refresh();
+        if(active.memory?.level===4&&!power)say('Build your saber, then ignite it to train!');
       }
       resize();
     }
@@ -560,7 +555,8 @@
   $('to-bay').onclick=()=>{location.hash=active?'droid':'ceremony'};
   $('to-forge').onclick=()=>{location.hash='forge'};
   $('next-forge').onclick=()=>{
-    if(worldChosen&&!forgeTouched){
+    if(bot.memory?.gem!==undefined&&!forgeTouched)fitCrystal(bot.memory.gem);
+    else if(worldChosen&&!forgeTouched){
       select({...build,crystal:worlds[bot.world][1]},'crystal');switchTab('crystal');
       worldChosen=false;
     }
