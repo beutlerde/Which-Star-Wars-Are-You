@@ -615,3 +615,5 @@ header h1{white-space:nowrap}
   #bot-tools .shuffle{gap:4px}
 }
 @media(max-width:396px){#bot-tools .rotate-hint{display:none}}
+#bot-options .part img.droid-finish,#grid .part img.droid-finish{height:71%;width:88%;object-fit:contain}
+.droid-finish:not([src]){background:radial-gradient(circle at center,var(--tint) 0 18%,var(--accent) 19% 22%,transparent 23%)}

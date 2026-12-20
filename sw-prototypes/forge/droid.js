@@ -114,7 +114,7 @@
     action='';drag=null;cue();
   }
   function refresh(){
-    machine ||= createDroidModel(canvas);
+    machine ||= createDroidModel(canvas,cue);
     machine.update(mode==='forge'?active:bot);
     hangar.style.setProperty('--signal',bot.light);
     hangar.dataset.frame=bot.body;
@@ -132,6 +132,7 @@
     const spin=action==='spin'&&!still?curve*Math.PI*2:0;
     const lift=still?0:Math.sin(Math.PI*u)*happy*(action==='spin'?.34:.16);
     const swap=still?0:Math.pow(1-clamp((now-partChange)/410,0,1),2)*.35;
+    if(mode==='builder'&&category==='finish'&&pendingFinishes.length&&!sheet)paintPreviews();
     machine.render({w:canvas.clientWidth,h:canvas.clientHeight,t:still?0:now*.001,yaw:mini?.31:yaw,
       zoom:mini?1:zoom,pitch:mini?0:pitch,look:mini?.63:look,sleep,joy:still?Number(action!==''&&u<1):happy,
       wave:still?0:happy,spin,lift,swap,which:partKey,mini,energy:mini&&power?palette[build.crystal]:null});
@@ -182,9 +183,89 @@
     e.preventDefault();magnify(zoom*Math.exp(-e.deltaY*.0027));
   },{passive:false});
 
-  // Render parts from the same meshes, then fit a piece by tapping or dragging.
+  // Fitting a finish and drawing its preview must use exactly the same colors.
+  function finishPalette(i){
+    const [,shell,trim]=finishes[i];
+    return {finish:i,shell:hex(shell),stripe:hex(trim)};
+  }
+
+  // Cache only one assembly. Paging and View all reuse its portraits, and
+  // changing any fitted module or light starts a fresh set.
+  const finishCache=new Map();
+  let sheet;
+  // The first three unmodified kits have pre-rendered sheets for a fast
+  // first visit. Any different parts or lights use the live model instead.
+  function loadFinishSheet(){
+    sheet=null;
+    const [head,optic,gear]=droidKits[bot.body];
+    if(![0,6,12].includes(bot.body)||bot.light!==palette[0]||
+       head!==bot.head||optic!==bot.optic||gear!==bot.gear)return;
+    const image=sheet=new Image();
+    image.onload=()=>{
+      if(sheet!==image)return;
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=image.naturalWidth/6;
+      const ctx=tile.getContext('2d',{willReadFrequently:true});
+      try{
+        for(let i=0;i<finishes.length;i++){
+          ctx.clearRect(0,0,tile.width,tile.height);
+          ctx.drawImage(image,-(i%6)*tile.width,-Math.floor(i/6)*tile.height);
+          finishCache.set(i,tile.toDataURL());
+        }
+      }catch{
+        // Local file permissions may prevent pixel reads. Render live.
+        finishCache.clear();
+      }
+      sheet=null;
+      if(category==='finish'&&mode==='builder')queuePreviews();
+    };
+    image.onerror=()=>{if(sheet===image){sheet=null;cue()}};
+    image.src=asset('art/bot-finish-'+bot.body+'.webp');
+  }
+  let previewKey='',pendingFinishes=[];
+  function queuePreviews(){
+    const key=[bot.body,bot.head,bot.optic,bot.gear,bot.light].join();
+    if(key!==previewKey){
+      previewKey=key;
+      finishCache.clear();
+      loadFinishSheet();
+    }
+    const cards=document.querySelectorAll('#bot-options .droid-finish, #grid .droid-finish');
+    const missing=new Set();
+    for(const img of cards){
+      const i=Number(img.parentElement.dataset.index);
+      if(finishCache.has(i)){
+        if(!img.hasAttribute('src'))img.src=finishCache.get(i);
+      }else{
+        img.removeAttribute('src');
+        missing.add(i);
+      }
+    }
+    pendingFinishes=[...missing];
+    if(pendingFinishes.length)cue();
+  }
+  function paintPreviews(){
+    const indices=pendingFinishes.slice(0,6);
+    const images=machine.finishImages(indices.map(i=>({...bot,...finishPalette(i)})));
+    if(!images)return;
+    indices.forEach((i,j)=>finishCache.set(i,images[j]));
+    queuePreviews();
+  }
+  $('gallery').addEventListener('close',()=>{
+    if(mode==='builder'&&category==='finish')queuePreviews();
+  });
+
+  function selectedPart(key){
+    // A kit's factory paint or a custom color can share a preset's texture
+    // without matching its colors. Only mark an exact preset as applied.
+    if(key==='finish'){
+      const {shell,stripe}=finishPalette(bot.finish);
+      if(shell!==bot.shell||stripe!==bot.stripe)return -1;
+    }
+    return bot[key];
+  }
   function syncParts(){
-    const index=bot[category];
+    const index=selectedPart(category);
     [...$('bot-options').children].forEach((el,i)=>el.setAttribute('aria-pressed',Number(el.dataset.index)===index));
     for(const field of $('bot-channels').querySelectorAll('input')){
       field.value=bot[field.name];
@@ -210,7 +291,7 @@
       if(!bot.shellSet)Object.assign(bot,{finish,shell});
       if(!bot.trimSet)bot.stripe=stripe;
     }else if(key==='finish'){
-      bot.shell=hex(finishes[i][1]);bot.stripe=hex(finishes[i][2]);
+      Object.assign(bot,finishPalette(i));
       bot.trimSet=bot.shellSet=true;
     }
     partKey=key;partChange=performance.now();
@@ -225,8 +306,9 @@
     field.oninput=field.onchange=()=>{
       bot[k]=field.value;
       if(k==='stripe')bot.trimSet=true;
-      if(k==='shell')bot.shellSet=true
+      if(k==='shell')bot.shellSet=true;
       refresh();syncParts();
+      if(k==='light'&&category==='finish')queuePreviews();
     };
     label.append(field);$('bot-channels').append(label);
   }
@@ -235,7 +317,7 @@
   function option(key,i,expanded=false){
     const btn=document.createElement('button');
     btn.className='part';btn.dataset.index=i;
-    btn.setAttribute('aria-pressed',bot[key]===i);
+    btn.setAttribute('aria-pressed',selectedPart(key)===i);
     const fit=()=>{
       fitPart(key,i);
       if(expanded){showParts(key);$('gallery').close()}
@@ -248,8 +330,14 @@
       }
       btn.innerHTML='<svg class="waveform" viewBox="0 0 102 64" aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-width="3">'+bars+'</svg>';
     }else{
-      const img=key==='finish'?artwork('finish',i):new Image();
-      if(key!=='finish'){img.alt='';img.draggable=false;img.src=source(key,i)}
+      const img=new Image();
+      img.alt='';img.draggable=false;
+      if(key==='finish'){
+        img.className='droid-finish';
+        const {shell,stripe}=finishPalette(i);
+        btn.style.setProperty('--tint',shell);
+        btn.style.setProperty('--accent',stripe);
+      }else img.src=source(key,i);
       btn.append(img);
       if(!expanded)enableFitting(btn,img,fit,hangar,$('bot-hint'),pageDroids);
     }
@@ -262,6 +350,7 @@
     $('gallery-title').textContent=labels[keys.indexOf(category)];
     $('count').textContent=list.length+' choices';
     $('grid').replaceChildren(...list.map(i=>option(category,i,true)));
+    if(category==='finish')queuePreviews();
     $('gallery').showModal();
     $('grid').scrollTop=0;
     $('grid').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
@@ -290,6 +379,7 @@
       info.append(hint);
     }
     tray.replaceChildren(...list.slice(start,start+6).map(i=>option(key,i)));
+    if(key==='finish')queuePreviews();
     syncParts();
   }
   keys.forEach((key,i)=>{
@@ -445,7 +535,7 @@
     if(e.target.closest('#options,#randomize,#save,#library,#colors'))forgeTouched=true;
   });
   function room(){
-    const inBay=['#ceremony','#droid','#c3po'].includes(location.hash);
+    const inBay=['#ceremony','#droid','#droid-finish','#c3po'].includes(location.hash);
     if(location.hash==='#ceremony'&&bot.id)bot=fresh();
     if(location.hash==='#c3po'){
       const [head,optic,gear,finish,shell,stripe]=droidKits[6];
@@ -455,7 +545,7 @@
     setHum();clearTimeout(timer);resetPose();say('');
     if(inBay){
       $('mount').append(canvas);canvas.tabIndex=0;canvas.removeAttribute('aria-hidden');
-      category='body';
+      category=location.hash==='#droid-finish'?'finish':'body';
       step(location.hash==='#ceremony'?'arrival':'builder');
       if(location.hash==='#c3po')react('wave',false);
     }else{

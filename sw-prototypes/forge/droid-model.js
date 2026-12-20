@@ -51,10 +51,10 @@ function droidLift(body){
   return [9,28].includes(body)?.398:body===10?.217:body===13?.09:0;
 }
 
-function createDroidModel(canvas){
+function createDroidModel(canvas,invalidate){
   const T=THREE;
   const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
-  if(!context)return createFlatDroid(canvas);
+  if(!context)return createFlatDroid(canvas,null,invalidate);
   const engine=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
   engine.setPixelRatio(Math.min(2,devicePixelRatio||1));
   engine.toneMapping=T.ACESFilmicToneMapping;
@@ -1142,12 +1142,15 @@ function createDroidModel(canvas){
   const joints={body:group(root,0,0,0),head:group(neck,0,0,0),optic:group(neck,0,.58,.89),gear:group(neck,.519,.833,-.227)};
   const makers={body:chassis,head,optic,gear};
   let design;
-  function update(config){
-    design=config;
+  function applyFinish(config){
     shell.color.set(config.shell);color.color.set(config.stripe);
     const finish=finishes[config.finish]||finishes[4];
-        shell.roughness=config.finish===3?.42:finish[3];
+    shell.roughness=config.finish===3?.42:finish[3];
     shell.metalness=config.finish===3?.823:finish[4];
+  }
+  function update(config){
+    design=config;
+    applyFinish(config);
     for(const [key,parent] of Object.entries(joints)){
       const id=config[key],old=parent.userData.unit;
       if(old?.userData.id===id)continue;
@@ -1175,7 +1178,7 @@ function createDroidModel(canvas){
     neck.scale.setScalar(droidScale(config));
   }
   function render(pose){
-    const {w,h,t,yaw,pitch,look,sleep,joy,wave,spin,lift,swap,which,mini,energy}=pose;
+    const {w,h,mini}=pose;
     if(w<1||h<1)return;
     const zoom=pose.zoom||1;
     const key=[w,h,mini,design.body,zoom].join(':');
@@ -1188,6 +1191,10 @@ function createDroidModel(canvas){
       camera.fov=2*Math.atan(span/zoom/20)*180/pi;
       camera.updateProjectionMatrix();
     }
+    positionDroid(pose);
+    engine.render(scene,camera);
+  }
+  function positionDroid({t,yaw,pitch,look,sleep,joy,wave,spin,lift,swap,which,energy}){
     eyeGold.color.set(energy||0xffed99).multiplyScalar(1.52-1.39*sleep);
     const roller=[1,12].includes(design.body),hover=[3,19,25,27].includes(design.body);
     led.color.set(energy||design.light).multiplyScalar((1-.94*sleep)*(1+.55*joy));
@@ -1214,16 +1221,71 @@ function createDroidModel(canvas){
       const d=which===key?swap:0;
       joint.userData.unit.position.set(0,key==='body'?-d:key==='optic'?0:d,key==='optic'?d:0);
     }
-    engine.render(scene,camera);
   }
-  return {update,render};
+
+  // Use the existing renderer and the assembled meshes. Paint a row of small
+  // views in the back buffer immediately before the normal workshop frame.
+  const portrait=new T.OrthographicCamera(-2,2,2,-2,.1,40);
+  const sheet=document.createElement('canvas'),tile=document.createElement('canvas');
+  const atlas=sheet.getContext('2d',{willReadFrequently:true});
+  const brush=tile.getContext('2d',{willReadFrequently:true});
+  function finishImages(variants){
+    positionDroid(droidPortrait(design));
+    const bounds=new T.Box3().setFromObject(root,true);
+    const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
+    portrait.position.set(center.x,center.y,10);
+    portrait.zoom=3.76/Math.max(size.x,size.y);
+    portrait.updateProjectionMatrix();
+    const ratio=engine.getPixelRatio();
+    if(!canvas.dataset.size)engine.setSize(canvas.clientWidth,canvas.clientHeight,false);
+    // Read back a whole sheet once per batch, even on high-DPI phones.
+    const cols=3,rows=2;
+    const pixels=Math.min(192,Math.floor(canvas.width/cols),Math.floor(canvas.height/rows));
+    if(!pixels)return null;
+    if(tile.width!==pixels){
+      tile.width=tile.height=pixels;
+      sheet.width=cols*pixels;sheet.height=rows*pixels;
+    }
+    const rect=engine.getViewport(new T.Vector4());
+    const scissor=engine.getScissor(new T.Vector4());
+    engine.setScissorTest(true);
+    try{
+      variants.forEach((variant,i)=>{
+        applyFinish(variant);
+        const x=i%cols*pixels,y=(rows-1-Math.floor(i/cols))*pixels;
+        engine.setScissor(x/ratio,y/ratio,pixels/ratio,pixels/ratio);
+        engine.setViewport(x/ratio,y/ratio,pixels/ratio,pixels/ratio);
+        engine.render(scene,portrait);
+      });
+      atlas.clearRect(0,0,sheet.width,sheet.height);
+      atlas.drawImage(canvas,0,canvas.height-sheet.height,sheet.width,sheet.height,
+        0,0,sheet.width,sheet.height);
+    }finally{
+      engine.setScissorTest(false);
+      engine.setScissor(scissor);
+      engine.setViewport(rect);
+      applyFinish(design);
+    }
+    return variants.map((_,i)=>{
+      brush.clearRect(0,0,pixels,pixels);
+      brush.drawImage(sheet,-(i%cols)*pixels,-Math.floor(i/cols)*pixels);
+      return tile.toDataURL();
+    });
+  }
+  return {update,render,finishImages};
+}
+
+function droidPortrait(row){
+  return {w:196,h:196,t:0,yaw:row.body===6?-.13:-.29,pitch:0,look:.22,sleep:0,joy:0,
+    wave:0,spin:0,lift:0,swap:0,which:'',mini:true,energy:null};
 }
 
 // For devices without WebGL, layer orthographic renders of the same meshes.
 // Each offset is the center of the cropped image, in local model units.
-function createFlatDroid(canvas){
+function createFlatDroid(canvas,sharedSources,invalidate){
+  const thumbnail=!!sharedSources;
   const centers={"body":[[0.066,-0.61],[0.001,0],[0.055,-0.613],[-0.005,-0.488],[0.067,-0.618],[0.055,-0.613],[-0.115,0.04],[-0.008,-0.144],[-0.008,-0.368],[0.008,-1.04],[0.008,-0.621],[-0.008,-0.369],[0.001,0],[0.062,-0.612],[-0.008,-0.368],[-0.008,-0.369],[-0.026,-0.453],[0.035,-0.326],[-0.008,-0.369],[0.056,-0.742],[-0.026,-0.37],[-0.162,-0.158],[-0.008,-0.144],[-0.008,-0.369],[0.066,-0.61],[-0.113,-0.465],[-0.026,-0.37],[0.019,-0.855],[0.008,-1.04],[-0.115,0.04],[0.066,-0.61]],"head":[[-0.02,0.519],[-0.022,0.568],[-0.022,0.497],[-0.024,0.493],[-0.061,0.494],[-0.028,0.5],[-0.049,0.966],[0.037,0.907],[-0.032,0.745],[-0.002,0.604],[-0.002,0.374],[-0.021,0.86],[-0.021,0.957],[-0.02,0.747],[0.197,0.754],[0.011,0.539],[-0.058,0.9],[-0.14,0.85]],"optic":[[0.017,0.004],[-0.009,0.004],[-0.006,-0.002],[-0.021,0.004],[-0.049,0.004],[-0.026,0.017],[0.01,0.002],[-0.002,0.006],[-0.033,-0.013],[-0.006,-0.002],[-0.008,-0.002],[-0.005,-0.004],[-0.039,0.009],[-0.044,-0.014],[0,0.016],[0.011,-0.015],[0.008,0.002],[-0.017,-0.009]],"gear":[[-0.002,0.373],[0.012,0.373],[-0.031,0.285],[-0.012,0.174],[-0.021,0.309],[-0.004,0.128]]};
-  const ctx=canvas.getContext('2d'),sources=new Map(),sprites=new Map();
+  const ctx=canvas.getContext('2d'),sources=sharedSources||new Map(),sprites=new Map();
   let design,pose;
   function update(row){design=row}
   function tint(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
@@ -1231,17 +1293,18 @@ function createFlatDroid(canvas){
     const src=asset('art/bot-flat-'+key+'-'+design[key]+'.webp');
     if(!sources.has(src)){
       const img=new Image();
-      img.onload=()=>{if(pose)render(pose)};
+      img.onload=()=>{if(invalidate)invalidate();else if(pose)render(pose)};
       img.src=src;sources.set(src,img);
     }
     const img=sources.get(src);
     if(!img.naturalWidth)return;
     const light=pose.energy||design.light;
-    const code=[design[key],design.shell,design.stripe,light,pose.sleep>.55].join();
+    const code=[design[key],design.shell,design.stripe,design.finish,light,pose.sleep>.55].join();
     if(sprites.get(key)?.code===code)return sprites.get(key).art;
     const art=document.createElement('canvas'),brush=art.getContext('2d');
-    art.width=img.naturalWidth;art.height=img.naturalHeight;
-    brush.drawImage(img,0,0);
+    const downsample=thumbnail?4:1;
+    art.width=Math.ceil(img.naturalWidth/downsample);art.height=Math.ceil(img.naturalHeight/downsample);
+    brush.drawImage(img,0,0,art.width,art.height);
     const ink=tint(design.stripe),shell=tint(design.shell),led=tint(light);
     try{
       const map=brush.getImageData(0,0,art.width,art.height),data=map.data;
@@ -1265,7 +1328,7 @@ function createFlatDroid(canvas){
     pose=next;
     const {w,h,t,mini,spin,yaw,look,wave,joy,lift,swap,which,zoom=1}=pose;
     if(!w||!h)return;
-    const ratio=Math.min(devicePixelRatio||1,2);
+    const ratio=thumbnail?1:Math.min(devicePixelRatio||1,2);
     if(canvas.width!==w*ratio||canvas.height!==h*ratio){canvas.width=w*ratio;canvas.height=h*ratio}
     ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
     const unit=Math.min(h/droidSpan(design,mini),w/4.555)*zoom;
@@ -1278,7 +1341,8 @@ function createFlatDroid(canvas){
       const art=image(key);if(!art)return;
       const [cx,cy]=centers[key][design[key]];
       ctx.save();ctx.translate(x,-y-(which===key?swap:0));ctx.scale(scale,scale);
-      const width=art.width/200,height=art.height/200;
+      const resolution=thumbnail?50:200;
+      const width=art.width/resolution,height=art.height/resolution;
       ctx.drawImage(art,cx-width/2,-cy-height/2,width,height);
       ctx.restore();
     }
@@ -1293,5 +1357,24 @@ function createFlatDroid(canvas){
     piece('optic',-.267*optic[0],optic[1]-.07*optic[0]);
     piece('gear',.529,optic[2],design.gear===5?.42:1);
   }
-  return {update,render};
+  // Compose from the same decoded layers as the flat workbench. Avoid
+  // recoloring the original full-resolution layers for every gallery card.
+  let preview,tile;
+  function finishImages(variants){
+    if(!tile){
+      tile=document.createElement('canvas');
+      preview=createFlatDroid(tile,sources);
+    }
+    const layers=['body','head','optic','gear'].map(key=>{
+      const src=asset('art/bot-flat-'+key+'-'+design[key]+'.webp');
+      return sources.get(src);
+    });
+    if(layers.some(img=>!img?.naturalWidth))return null;
+    return variants.map(variant=>{
+      preview.update(variant);
+      preview.render(droidPortrait(variant));
+      return tile.toDataURL();
+    });
+  }
+  return {update,render,finishImages};
 }
