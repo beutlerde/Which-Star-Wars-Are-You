@@ -1,0 +1,81 @@
+// A note travels only in the fragment of an explicitly shared link. Fragments
+// are readable by anyone with the URL, and are never sent to the static host.
+const familyMessage=(()=>{
+  const key='sw_jedi_delivery_v1',form=$('dad-form'),modal=$('dad-dialog'),note=$('dad-note');
+  let pending='',draft='';
+  try{pending=sessionStorage.getItem(key)||localStorage.getItem(key)||''}catch{}
+  function remember(text,device=false){
+    pending=text;
+    try{
+      sessionStorage.setItem(key,text);
+      if(device)localStorage.setItem(key,text);
+    }catch{}
+  }
+  function consume(){
+    const message=pending;pending='';
+    try{
+      sessionStorage.removeItem(key);
+      if(localStorage.getItem(key)===message)localStorage.removeItem(key);
+    }catch{}
+    return message;
+  }
+  function route(input){
+    if(!input.startsWith('gift='))return input;
+    try{
+      const raw=input.slice(5);
+      if(raw.length>750)throw Error();
+      const bytes=Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes).trim();
+      if(!text||text.length>92)throw Error();
+      remember(text);
+      notify('A message is waiting for your knighting.');
+    }catch{notify('That message link is incomplete. Ask Dad to resend it.')}
+    try{history.replaceState(null,'','#ceremony')}catch{}
+    return 'ceremony';
+  }
+  function link(){
+    const bytes=new TextEncoder().encode(note.value.trim());
+    const payload=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    const base=location.protocol==='file:'?'https://saber-forge.kenectchatgp-1599.chatgpt.site/':location.href.split('#')[0];
+    return base+'#gift='+payload;
+  }
+  function reset(){
+    $('dad-output').hidden=true;$('dad-status').textContent='';
+    $('make-link').disabled=$('leave-here').disabled=!note.value.trim();
+    $('note-size').textContent=note.value.length+' / 92';
+  }
+  function open(){
+    note.value=draft;reset();modal.showModal();
+  }
+  function close(){
+    draft=note.value;modal.close();
+    if(location.hash==='#dad')location.hash='ceremony';
+  }
+  $('close-dad').onclick=close;
+  modal.oncancel=e=>{e.preventDefault();close()};
+  note.oninput=reset;
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(!note.value.trim())return;
+    $('dad-link').value=link();$('dad-output').hidden=false;
+    $('dad-share').hidden=!navigator.share;
+    $('dad-status').textContent='Send this link to his device. He can finish on his own.';
+  };
+  $('dad-copy').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText($('dad-link').value);
+      $('dad-status').textContent='Copied. Paste the link into a message for him.';
+    }catch{
+      $('dad-link').focus();$('dad-link').select();
+      $('dad-status').textContent='Select and copy the link above.';
+    }
+  };
+  $('dad-share').onclick=async()=>{
+    try{await navigator.share({title:'Your Jedi ceremony',url:$('dad-link').value})}
+    catch(e){if(e.name!=='AbortError')$('dad-status').textContent='Use Copy link to share instead.'}
+  };
+  $('leave-here').onclick=()=>{
+    remember(note.value.trim(),true);close();notify('Your note is ready for the next knighting on this device.');
+  };
+  return {open,route,consume,waiting:()=>!!pending};
+})();

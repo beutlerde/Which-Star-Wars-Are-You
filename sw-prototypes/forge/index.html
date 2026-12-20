@@ -98,6 +98,7 @@
           <button id="bot-home" data-icon="focus" aria-label="Reset view"></button>
         </div>
       </div>
+      <div id="scan" aria-hidden="true"><div></div></div>
       <div id="signal" aria-live="polite"></div>
     </section>
     <section class="deck" aria-label="Droid ceremony">
@@ -128,13 +129,19 @@
           </div>
         </div>
         <fieldset>
-          <legend>Tap a power cell each, or tap both yourself.</legend>
+          <legend>Tap both cells to bring your droid to life.</legend>
           <div class="cells">
-            <button class="cell" aria-pressed="false"><span data-icon="bolt"></span>Pilot</button>
-            <button class="cell" aria-pressed="false"><span data-icon="bolt"></span>Co-pilot</button>
+            <button class="cell" aria-pressed="false"><span data-icon="bolt"></span>Power core</button>
+            <button class="cell" aria-pressed="false"><span data-icon="bolt"></span>Memory</button>
           </div>
         </fieldset>
         <button id="rebuild" class="outline"><span data-icon="previous"></span>Edit droid</button>
+      </div>
+      <div id="ignition" hidden>
+        <div class="eyebrow" id="boot-label"></div>
+        <h2 id="boot-line" aria-live="polite"></h2>
+        <div class="charge-track"><div id="charge-fill"></div></div>
+        <button id="skip-boot">Skip animation</button>
       </div>
       <div class="sequence" id="bond" hidden>
         <div class="instructions">
@@ -166,6 +173,7 @@
       <div class="eyebrow" id="chapter"></div>
       <h2 id="objective" tabindex="-1"></h2>
       <div id="mission-detail"></div>
+      <button class="outline" id="ship-choice" aria-haspopup="dialog" hidden></button>
     </div>
     <section id="space-stage" aria-label="Interactive scene">
       <canvas id="cosmos" aria-hidden="true"></canvas>
@@ -200,6 +208,31 @@
       <div id="commands"></div>
     </section>
   </main>
+  <dialog id="dad-dialog" aria-labelledby="dad-heading">
+    <div class="dialog-heading"><h2 id="dad-heading">A note from Dad</h2><button id="close-dad" class="round" aria-label="Close" data-icon="close"></button></div>
+    <form id="dad-form">
+      <p>Write a surprise for his knighting. He’ll see your words after he makes the Jedi promise.</p>
+      <label for="dad-note">Your message <span id="note-size"></span></label>
+      <textarea id="dad-note" maxlength="92" rows="3" required placeholder="I’m proud of how you helped that little glider. I love you, kiddo."></textarea>
+      <button class="primary" id="make-link" type="submit">Create his link</button>
+      <button class="outline" id="leave-here" type="button">Save for this device instead</button>
+      <p class="privacy">Anyone with his link can read the note. Keep personal details out and share it only with family.</p>
+      <div id="dad-output" hidden>
+        <input readonly id="dad-link" aria-label="His ceremony link">
+        <button class="outline" type="button" id="dad-copy">Copy link</button>
+        <button class="outline" type="button" id="dad-share">Share link</button>
+      </div>
+      <p id="dad-status" role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="ships" aria-labelledby="fleet-heading">
+    <div class="dialog-heading"><h2 id="fleet-heading">Choose your ship</h2><button id="close-ships" class="round" aria-label="Close" data-icon="close"></button></div>
+    <div id="ship-list"></div>
+  </dialog>
+  <dialog id="kyber-picker" aria-labelledby="choice-heading">
+    <div class="dialog-heading"><h2 id="choice-heading">Choose your kyber</h2><button class="round" aria-label="Close colors" data-icon="close" id="close-kyber"></button></div>
+    <div id="kyber-list"></div>
+  </dialog>
   <dialog id="star-map" aria-labelledby="map-title">
     <div class="dialog-heading"><h2 id="map-title">Choose a homeworld</h2><button class="round" id="close-map" aria-label="Close map" data-icon="close"></button></div>
     <div id="destinations"></div>
@@ -252,7 +285,10 @@
   <script src="model.js"></script>
   <script src="droid-model.js"></script>
   <script src="forge.js"></script>
+  <script src="ships.js"></script>
   <script src="journey-model.js"></script>
+  <script src="challenges.js"></script>
+  <script src="messages.js"></script>
   <script src="journey.js"></script>
   <script src="droid.js"></script>
 </body>

@@ -8,11 +8,11 @@ const droidKits=[
   [4,4,4,4,'#e5dbc5','#6b7252',.688,.815],
   [5,5,5,4,'#f2e7cf','#bd7929',.688,.993],
   [6,6,5,3,'#e1a345','#734721',1.323,.33],
-  [7,7,5,16,'#d9bc90','#956135',1.06,.469],
+  [7,7,5,16,'#d9bc90','#956135',1.081,.419],
   [8,8,5,18,'#c96021','#fff2c9',1.022,.71],
   [9,9,5,21,'#858078','#60564a',-.154,1],
   [10,10,5,12,'#393d47','#1e242c',-.131,1],
-  [11,11,5,5,'#282a30','#464c59',.973,.42],
+  [11,11,5,5,'#22252a','#343b43',1.035,.344],
   [1,8,1,4,'#e9e4db','#eb6909',.613,.76],
   [2,15,0,4,'#ddd4bf','#d25d0d',.515,1],
   [12,17,5,21,'#777d80','#494949',.989,.461],
@@ -21,10 +21,10 @@ const droidKits=[
   [14,13,5,4,'#d9d8c4','#286f53',.991,.896],
   [4,5,5,21,'#b5bec3','#858585',.94,.577],
   [15,15,0,1,'#3d4145','#6b6d6c',.48,1.07],
-  [11,14,5,1,'#46505f','#222b3b',.751,.372],
-  [16,14,5,9,'#915135','#c58558',.928,.505],
-  [7,7,5,1,'#484441','#a92d1e',1.06,.469],
-  [11,16,5,7,'#9cb7c9','#696e79',1.018,.473],
+  [18,18,5,1,'#4d5e72','#253546',.778,.345],
+  [20,19,5,9,'#92583c','#c58558',.849,.526],
+  [7,7,5,4,'#dac299','#a92d1e',1.081,.419],
+  [19,16,5,21,'#9eb5bf','#536577',1.075,.408],
   [2,0,0,4,'#e2e1d9','#b6261b',.688,1],
   [15,17,2,5,'#292c36','#991b22',.572,.641],
   [17,14,5,5,'#20232c','#343846',1.013,.507],
@@ -35,13 +35,14 @@ const droidKits=[
 ];
 // z and y of the sensor face, y of the communications socket.
 const droidMounts=[[.918,.58,.868],[.891,.58,.878],[.817,.58,.954],[.776,.58,.984],[.785,.58,1],[.842,.58,.984],
-  [.724,1.001,1.617],[.958,1.193,1.539],[.47,.49,1.276],[.866,.55,1.046],[1.271,.344,.812],[.781,.924,1.63],
-  [.526,.902,1.636],[.601,.49,.887],[.796,.558,1.09],[1.016,.568,.963],[.652,1.126,1.608],[.746,.94,1.579]];
+  [.724,1.001,1.617],[.867,1.189,1.374],[.47,.49,1.276],[.866,.55,1.046],[1.271,.344,.812],[.768,.944,1.68],
+  [.526,.902,1.636],[.601,.49,.887],[.796,.558,1.09],[1.016,.568,.963],[.695,1.108,1.586],[.746,.94,1.579],
+  [1.274,.762,1.064],[.689,1.075,1.563],[1.483,.715,1.25]];
 
 function droidScale(bot){
   const kit=droidKits[bot.body];
   if(bot.head===kit[0])return kit[7];
-  const taller=[6,7,11,12,16,17].includes(bot.head);
+  const taller=[6,7,11,12,16,17,18,19,20].includes(bot.head);
   return Math.min(kit[7]*(taller?.91:1.065),taller?.734:1.04);
 }
 function droidSpan(bot,mini){
@@ -662,14 +663,18 @@ function createDroidModel(canvas,invalidate){
         lens(socket,0,0,0,j%2?.241:.153,j%3===0?1:0);
       }
     }else if(v===16){
-      // Angular jaw and armored cheek plates.
-      can(g,0,.942,0,.832,1.52,shell,'y',.426,8);
-      box(g,0,.317,.396,.68,.453,.511,.066,color);
-      vent(g,0,.315,.663,4,.393,.071);
+      casting(g,[[.029,.211,.206,.17],[.113,.319,.568,.403,.61],[.54,.419,.72,.426,.63],
+        [.875,.664,.692,.592,.45],[1.331,.746,.698,.692,.65],[1.571,.711,.586,.54,.56],[1.646,.059,.121,.16]],shell);
+      box(g,0,.392,.684,.46,.401,.177,.054,color);
+      vent(g,0,.387,.785,6,.354,.055);
       for(const s of both){
-        box(g,s*.636,1.167,0,.32,.927,.896,.092,shell).rotation.z=-s*.3;
-        can(g,.866*s,1.27,0,.231,.057,joint,'x');
-        box(g,s*.433,.743,.513,.179,.618,.218,.038,metal).rotation.z=-s*.409;
+        const plate=group(g,s*.671,1.227,0);plate.rotation.z=-s*.21;
+        box(plate,0,0,0,.339,.733,.948,.081,shell);
+        can(plate,.153*s,.061,-.076,.189,.077,metal,'x');
+        link(g,[.722*s,1.583,.502],[.406*s,.53,.596],.155,.078,shell,6);
+        link(g,[.42*s,1.398,.639],[.099*s,1.224,.771],.077,.031,color,6);
+        link(g,[.41*s,.951,.586],[.243*s,.473,.723],.064,.033,metal,6);
+        stud(g,.564*s,1.401,.671,.04);
       }
     }else{
       ball(g,0,.853,0,.826,.946,.781,shell);
@@ -681,6 +686,12 @@ function createDroidModel(canvas,invalidate){
         box(g,.401*s,1.168,.681,.89,.159,.301,.058,color).rotation.z=s*.16;
       }
       vent(g,0,.321,.852,4,.45,.076);
+      for(const s of both){
+        ring(g,.446*s,.204,.897,.096,.019,metal);
+        can(g,.446*s,.204,.893,.062,.026,black,'z');
+        link(g,[s*.07,.775,.846],[s*.57,.966,.752],.049,.077,color,7);
+        box(g,.63*s,.71,.527,.166,.293,.267,.062,joint);
+      }
     }
   }
   function scoutOptic(g,v){
@@ -700,9 +711,6 @@ function createDroidModel(canvas,invalidate){
     }else if(v===15){
       lens(g,0,0,.101,.331,0);
       for(const s of both)lens(g,s*.486,-.114,-.036,.144,1);
-    }else if(v===16){
-      box(g,0,0,-.028,.998,.302,.247,.054,joint);
-      for(const s of both)can(g,s*.294,0,.114,.124,.036,amber,'z');
     }else{
       lens(g,0,0,.013,.284,1);
       ring(g,0,0,.142,.253,.032,red);
@@ -797,7 +805,12 @@ function createDroidModel(canvas,invalidate){
     }
     for(let j=0;j<10;j++){
       const rib=group(g,0,.681,.116);rib.rotation.x=.49+j*.224;
-      box(rib,0,-1.095,0,1.101,.241,.23,.071,shell);
+      box(rib,0,-1.095,0,.845,.241,.23,.071,shell);
+      for(const s of both){
+        const lip=group(rib,s*.51,-1.021,0);lip.rotation.z=s*.46;
+        box(lip,0,0,0,.369,.177,.239,.045,shell);
+        box(lip,.095*s,-.092,0,.061,.022,.152,.006,metal);
+      }
       box(rib,0,-1.223,0,.491,.053,.188,.017,color);
     }
     for(const s of both){
@@ -808,25 +821,59 @@ function createDroidModel(canvas,invalidate){
         can(g,1.228*s,-.044+t*.152,1.281,.132,.361,joint,'z');
       }
     }
-    can(g,0,.42,-.132,.185,1.508,joint);
+    can(g,0,.387,-.132,.124,1.226,joint);
+    for(let i=0;i<9;i++)can(g,0,.107+i*.093,-.126,.154,.046,metal);
+    for(const s of both){
+      link(g,[s*.193,-.057,.402],[s*.53,.596,-.243],.05,.105,metal);
+      link(g,[s*.071,.02,.349],[s*.116,.762,.124],.04,.026,brass);
+      cable(g,[[s*.228,.041,.342],[s*.489,.143,.276],[s*.658,.431,.042],[s*.727,.667,-.299]],.043,joint);
+      for(const t of both){
+        for(let j=0;j<5;j++)can(g,1.228*s,-.044+t*.152,.651+j*.096,.123,.034,joint,'z');
+        can(g,1.228*s,-.044+t*.152,1.468,.084,.024,black,'z');
+      }
+    }
   }
   function customOptic(g,v){
+    if(v===18){
+      box(g,0,0,0,.866,.147,.115,.052,black);
+      box(g,0,0,.06,.578,.027,.033,.009,red);
+      can(g,-.22,0,.071,.071,.046,red,'z');
+      return;
+    }
+    if(v===19){
+      for(const [x,y] of [[-.46,-.117],[0,.162],[.46,-.117]]){
+        can(g,x,y,0,.139,.223,metal,'z');
+        can(g,x,y,.112,.107,.041,black,'z');
+        ball(g,x,y,.133,.083,.083,.059,red);
+      }
+      return;
+    }
+    if(v===16||v===11){
+      const medic=v===16;
+      for(const s of both){
+        const eye=group(g,s*(medic?.31:.353),0,-.026);eye.rotation.y=.307*s;
+        const radius=medic?.148:.124;
+        if(medic)box(eye,0,0,-.036,.448,.369,.147,.071,joint).rotation.z=-s*.171;
+        can(eye,0,0,-.028,radius*1.31,.143,black,'z');
+        ring(eye,0,0,.047,radius,.032,medic?trim:joint);
+        can(eye,0,0,.045,radius*.85,.021,medic?brass:joint,'z');
+        ball(eye,0,0,.068,radius*.647,radius*.647,.044,medic?amber:white);
+        can(eye,0,0,.116,radius*(medic?.335:.15),.015,medic?eyeGold:metal,'z');
+        ball(eye,-.023,.029,.127,.016,.016,.012,white);
+      }
+      return;
+    }
+    if(v===7){
+      for(const s of both){
+        const eye=group(g,s*.295,0,-.013);eye.rotation.set(.15,.56*s,.36*s);
+        ball(eye,0,0,0,.173,.066,.061,black);
+        box(eye,0,0,.058,.103,.018,.012,.004,glass);
+      }
+      return;
+    }
     if(v>=12)return scoutOptic(g,v);
     if(v===6)return protocolEyes(g);
-    if(v===11){
-      for(const s of both){
-        const x=s*.339;
-        can(g,x,0,0,.273,.129,joint,'z');
-        ring(g,x,0,.07,.239,.042,metal);
-        can(g,x,0,.071,.189,.041,led,'z');
-        can(g,x,0,.097,.076,.023,white,'z');
-      }
-    }else if(v===7){
-      for(const s of both){
-        box(g,s*.296,.005,.004,.238,.106,.147,.042,black).rotation.z=s*.271;
-        box(g,s*.274,0,.084,.083,.038,.016,.006,led);
-      }
-    }else if(v===8){
+    if(v===8){
       lens(g,0,0,.019,.482,0);
       ring(g,0,0,.172,.48,.034,shell);
     }else if(v===9){
@@ -839,38 +886,117 @@ function createDroidModel(canvas,invalidate){
       for(let j=-5;j<=5;j++)box(g,j*.093,0,.143,.067,.122,.021,0,j===-4?red:j===4?led:metal);
     }
   }
+  // Dedicated castings for the tall droids. Every face has its own removable
+  // sensor plate, registered to the front surface in droidMounts.
+  function securityHead(g){
+    band(g,.09,.36,.28,metal);
+    casting(g,[[.04,.08,.47,.25],[.11,.36,.62,.29,.66],[.39,.51,.72,.46,.67],
+      [.61,.66,.78,.65,.78],[1.05,.814,.82,.84,.85],[1.39,.79,.73,.79],
+      [1.69,.59,.55,.64],[1.83,.316,.32,.38],[1.875,.005,.005,.005]],shell);
+    for(const s of both){
+      // Sunken auditory cylinders and jaw struts taper below the cheeks.
+      for(const [x,r,w,m] of [[.781,.257,.142,joint],[.853,.205,.048,metal],[.88,.167,.027,black],[.899,.136,.027,shell]])
+        can(g,s*x,.85,-.1,r,w,m,'x');
+      link(g,[s*.73,.79,.053],[s*.395,.146,.4],.116,.066,color,8);
+      link(g,[s*.497,.593,.643],[s*.239,.148,.649],.09,.042,joint,8);
+      link(g,[s*.386,.71,.688],[s*.251,.431,.743],.046,.037,metal,6);
+      stud(g,s*.469,.729,.666,.029);
+      const rim=group(g,s*.63,1.255,.534);rim.rotation.y=s*.78;
+      box(rim,0,0,0,.284,.035,.032,.01,joint);
+      box(rim,-.123*s,.055,0,.032,.131,.029,.009,metal);
+    }
+    box(g,0,.423,.721,.373,.171,.066,.029,joint);
+    box(g,0,.42,.765,.284,.06,.019,.016,black);
+    box(g,0,.265,.705,.204,.065,.044,.01,metal);
+    box(g,0,1.236,.789,.192,.034,.018,.003,joint);
+  }
+  function infantryHead(g){
+    // The cranial shell sweeps back behind the neck. The long beak pitches
+    // forward from the brow, ending in a small open microphone.
+    const shield=group(g,0,.874,-.24);
+    shield.rotation.x=pi/2;
+    casting(shield,[[-1.07,.05,.093,.09],[-1,.298,.344,.26],[-.78,.418,.458,.38,.72],
+      [-.4,.458,.475,.456,.73],[.18,.529,.575,.621,.78],[.614,.537,.53,.595,.69],
+      [.893,.466,.351,.441,.62],[1.034,.324,.263,.271,.82],[1.053,.004,.015,.02]],shell);
+    const face=group(g,0,1.097,.522);face.rotation.x=-.69;
+    casting(face,[[-1.39,.031,.076,.067],[-1.368,.214,.261,.239,.75],[-1.27,.266,.281,.283,.68],
+      [-.866,.308,.317,.326,.72],[-.345,.434,.383,.438,.79],[.007,.483,.39,.403,.72],
+      [.286,.416,.27,.349],[.364,.13,.076,.071]],shell);
+    can(face,0,-1.38,0,.188,.093,color,'y',.185,12);
+    can(face,0,-1.434,0,.144,.045,joint,'y',.116,16);
+    for(const s of both){
+      box(g,s*.392,.664,-.912,.162,.85,.321,.062,shell).rotation.x=.04;
+      can(g,s*.462,.705,-.857,.117,.06,metal,'x');
+      can(g,s*.496,.705,-.857,.082,.027,brass,'x');
+      box(g,s*.485,1.047,-.377,.047,.273,.072,.011,color);
+      link(face,[s*.406,-.286,.14],[s*.241,-1.219,.141],.024,.017,color,7);
+      box(face,s*.235,-.855,.234,.043,.347,.061,.017,black).rotation.z=-s*.128;
+      for(let j=0;j<3;j++)box(g,s*.435,1.183-j*.059,-.709,.033,.022,.144,.008,joint);
+    }
+    box(g,0,1.465,-.161,.273,.048,.582,.019,color);
+    box(g,0,1.498,-.14,.183,.022,.429,.01,shell);
+  }
+  function armoredHead(g){
+    // The B2's head nests low inside the yoke. There is no humanoid neck.
+    casting(g,[[-.09,.18,.3,.26],[.01,.375,1.067,.39,.72],[.45,.529,1.347,.57,.73],
+      [.89,.576,1.263,.702,.8],[1.125,.521,1.02,.64],[1.334,.384,.699,.53],[1.464,.025,.07,.1]],shell);
+    for(const s of both){
+      box(g,s*.447,.582,.978,.163,.713,.271,.058,color).rotation.z=-s*.182;
+      can(g,s*.548,.694,.722,.18,.114,joint,'x');
+      can(g,s*.617,.694,.722,.126,.024,metal,'x');
+      stud(g,.282*s,1.001,1.048,.035);
+    }
+    box(g,0,.359,1.303,.394,.276,.061,.032,color);
+    vent(g,0,.341,1.34,3,.316,.071);
+    box(g,0,1.148,1.006,.224,.069,.049,.015,metal);
+  }
+  function medicalHead(g){
+    // Cast brow, exposed cheek hinges, a ventilator and low pressure return.
+    band(g,.049,.366,.225,joint);
+    casting(g,[[.091,.191,.32,.257],[.213,.425,.61,.423,.58],[.458,.562,.665,.544,.73],
+      [.912,.677,.709,.654,.67],[1.26,.716,.682,.639,.7],[1.569,.613,.538,.57,.79],
+      [1.747,.354,.347,.351],[1.789,.025,.03,.03]],shell);
+    for(const s of both){
+      can(g,s*.673,.936,-.085,.298,.178,metal,'x');
+      can(g,s*.769,.935,-.085,.237,.042,shell,'x');
+      ring(g,s*.802,.935,-.085,.174,.026,alloy,'x');
+      box(g,s*.533,.63,.441,.138,.646,.261,.036,metal).rotation.z=-s*.219;
+      box(g,s*.446,.557,.623,.158,.387,.121,.046,shell).rotation.z=-s*.213;
+      link(g,[.256*s,.258,.579],[s*.365,.67,.74],.033,.048,trim);
+      stud(g,s*.47,.689,.695,.045);
+    }
+    box(g,0,.623,.716,.349,.68,.194,.079,joint);
+    box(g,0,.81,.833,.28,.247,.146,.036,alloy);
+    vent(g,0,.531,.825,6,.283,.065);
+    for(let j=0;j<6;j++)box(g,0,.368+j*.065,.854,.238,.027,.035,.003,alloy);
+    can(g,0,.234,.752,.125,.151,metal,'z');
+    cable(g,[[0,.234,.843],[0,.058,.935],[0,-.175,.852],[0,-.41,.61],[0,-.56,.398]],.069,rubber);
+    for(let j=0;j<6;j++)can(g,0,.11-.056*j,.925-.005*(j-1)**2,.078,.023,alloy);
+  }
+  function wheelHead(g){
+    // Hunched spine, mantis-like central casting and projecting ocular stalks.
+    cable(g,[[0,.13,-.44],[0,.955,-.322],[0,1.186,.192],[0,.724,1.254]],.192,joint);
+    for(let j=0;j<6;j++){
+      const cap=group(g,0,-.17,-.188);cap.rotation.x=.05+j*.197;
+      box(cap,0,1.474,0,.78-.053*j,.231,.366,.069,shell);
+      box(cap,0,1.603,0,.214,.039,.205,.013,color);
+    }
+    for(const s of both){
+      link(g,[s*.347,1.206,.253],[s*.145,.579,1.261],.107,.052,metal);
+      link(g,[s*.159,.63,1.264],[s*.104,.04,1.394],.121,.056,shell,8);
+      link(g,[s*.143,.73,1.02],[s*.476,.575,1.508],.073,.047,joint);
+    }
+    box(g,0,.345,1.282,.263,.485,.251,.072,joint);
+  }
   function customHead(g,v){
+    if(v===7)return infantryHead(g);
+    if(v===11)return securityHead(g);
+    if(v===18)return armoredHead(g);
+    if(v===19)return medicalHead(g);
+    if(v===20)return wheelHead(g);
     if(v>=12)return scoutHead(g,v);
     if(v===6)return protocolHead(g);
-    if(v===11){
-      can(g,0,.035,0,.452,.267,metal);
-      ball(g,0,.91,-.03,.845,.946,.801,shell);
-      ball(g,0,.583,.146,.685,.614,.716,shell);
-      for(const s of both){
-        can(g,s*.774,.79,-.039,.279,.187,joint,'x');
-        can(g,s*.886,.79,-.039,.221,.078,shell,'x');
-        can(g,s*.931,.79,-.039,.142,.027,brass,'x');
-        box(g,s*.544,.388,.429,.137,.467,.168,.039,color).rotation.z=-s*.435;
-
-      }
-        box(g,0,.427,.747,.344,.364,.163,.039,joint);
-        vent(g,0,.435,.838,4,.256,.062);
-        box(g,0,1.19,.652,1.278,.132,.202,.061,color);
-        for(const x of both)box(g,.48*x,.625,.741,.249,.083,.088,.028,metal);
-    }else if(v===7){
-      ball(g,0,1.098,-.262,.63,.841,.844,shell);
-      box(g,0,1.081,.264,1.021,.628,.761,.171,shell);
-      const muzzle=group(g,0,.617,.697);muzzle.rotation.x=-.467;
-      can(muzzle,0,.047,0,.56,1.179,shell,'y',.308,8);
-      can(muzzle,0,-.539,0,.322,.099,color,'y',.297,8);
-      can(muzzle,0,-.619,0,.211,.11,metal);
-      for(const s of both){
-        box(g,.523*s,.859,-.539,.178,.793,.446,.056,color);
-        can(g,.598*s,.841,-.459,.139,.136,alloy,'x');
-        box(muzzle,.333*s,-.032,.174,.061,.674,.109,.018,joint).rotation.z=-s*.197;
-        can(g,s*.371,.867,-.872,.108,1.135,shell);
-      }
-    }else if(v===8){
+    if(v===8){
       ball(g,0,.44,0,.488,.469,.556,joint);
       can(g,0,.754,0,1.03,.135,metal);
       can(g,0,.847,0,.977,.088,shell,'y',1.089);
@@ -933,9 +1059,9 @@ function createDroidModel(canvas,invalidate){
     const slender=[7,14,22].includes(v),pit=v===8,heavy=[20,26].includes(v);
     const w=slender?.37:pit?.432:heavy?.722:v===23?.49:.601;
     // Collar plates and exposed actuator rods.
-    can(g,0,.879,0,.146,.73,joint);
-    for(let j=0;j<5;j++)band(g,.744+j*.091,.168,.032,trim,20);
-    for(const s of both)can(g,s*.146,.864,0,.032,.523,brass);
+    can(g,0,v===20?.584:.826,0,slender?.087:v===11?.087:.128,v===20?.59:.732,joint);
+    for(let j=0;j<(v===20?0:4);j++)band(g,.744+j*.081,slender?.111:v===11?.104:.141,.032,metal,20);
+    for(const s of both)can(g,s*(slender?.08:v===11?.085:.125),.84,0,.026,v===20?.132:.417,metal);
     if(slender){
       box(g,0,.391,-.203,.598,.96,.356,.083,color);
       if(v!==14)for(const s of both)can(g,.23*s,.998,-.348,.021,s===1?1.349:1.023,metal);
@@ -949,18 +1075,65 @@ function createDroidModel(canvas,invalidate){
       box(g,0,.467,.054,.515,.521,.425,.075,shell);
       box(g,0,.277,.183,.32,.533,.243,.049,shell).rotation.x=.227;
       vent(g,0,.316,.31,4,.183,.044);
+      if(v!==14){
+        for(const s of both){
+          link(g,[s*.086,.941,.065],[s*.181,.583,.219],.026,.041,shell,12);
+          box(g,.222*s,.428,.226,.06,.324,.108,.022,color);
+          can(g,.245*s,.552,.021,.125,.29,metal,'x');
+          stud(g,.139*s,.594,.275,.019);
+        }
+        for(let j=0;j<5;j++)box(g,0,.725-.104*j,-.394,.45,.047,.067,.014,metal);
+      }
+    }else if(v===11){
+      casting(g,[[-.03,.24,.136,.138],[.116,.34,.22,.207],[.481,.58,.305,.245,.69],
+        [.654,.581,.285,.249,.65],[.772,.308,.167,.215],[.814,.15,.138,.152]],shell);
+      band(g,.795,.209,.064,joint);
+      for(const s of both){
+        link(g,[.51*s,.671,.221],[.069*s,.539,.321],.014,.023,metal,7);
+        link(g,[.455*s,.335,.247],[.296*s,.118,.16],.017,.019,joint);
+        for(let j=0;j<3;j++)box(g,.31*s,.52-j*.045,.298,.142,.02,.014,0,joint);
+        box(g,s*.741,.455,0,.174,.376,.394,.065,shell).rotation.z=s*.124;
+        can(g,s*.852,.498,0,.117,.027,alloy,'x');
+        can(g,s*.867,.498,0,.091,.024,rubber,'x');
+        for(let n=0;n<6;n++){
+          const a=n*tau/6;
+          can(g,s*.883,.498+.051*Math.cos(a),.051*Math.sin(a),.014,.018,trim,'x');
+        }
+      }
+      box(g,0,.316,.273,.201,.165,.046,.019,color);
+      vent(g,0,.317,.303,3,.134,.041);
     }else{
       box(g,0,.377,0,w*1.746,.706,.504,.125,shell);
       can(g,0,.324,0,w*.948,.699,shell,'y',w*.635,12).scale.z=.74;
       if(heavy){
-        ball(g,0,.559,0,.813,.622,.456,shell);
+        if(v===20){
+          casting(g,[[.02,.336,.293,.29],[.339,.626,.458,.411,.76],[.708,.832,.485,.413],
+            [.93,.809,.364,.402],[1.116,.577,.191,.306],[1.158,.372,.109,.195]],shell);
+          for(const s of both){
+            ball(g,s*.513,.878,-.055,.412,.346,.372,shell);
+            link(g,[s*.079,.159,.438],[s*.548,.718,.401],.034,.055,color,6);
+            link(g,[s*.596,.821,.331],[s*.29,1.137,.183],.018,.037,metal);
+            for(let j=0;j<4;j++)box(g,s*.899,.696-j*.049,.329,.251,.023,.04,.003,joint);
+          }
+          can(g,.381,.765,.43,.073,.071,joint,'z');
+          can(g,.381,.765,.478,.048,.031,red,'z');
+        }else ball(g,0,.559,0,.813,.622,.456,shell);
         for(const s of both){
           ball(g,s*.857,.646,0,.323,.393,.371,shell);
+          ring(g,s*.981,.635,0,.323,.019,joint,'x');
+          can(g,1.144*s,.646,0,.149,.079,metal,'x');
+          can(g,1.19*s,.646,0,.091,.039,joint,'x');
           box(g,s*.31,.518,.408,.481,.121,.076,.034,color).rotation.z=.212*s;
         }
-        can(g,.253,.7,.436,.04,.062,red,'z');
+        if(v!==20)can(g,.253,.7,.436,.04,.062,red,'z');
         for(let j=0;j<4;j++)box(g,0,.246-j*.093,.342,.532-j*.047,.073,.148,.025,joint);
       }else if(v===23){
+        band(g,.735,.302,.109,alloy);
+        for(const s of both){
+          link(g,[s*.185,.87,.105],[s*.411,.522,.148],.025,.051,trim);
+          cable(g,[[s*.114,.104,.27],[s*.344,-.019,.342],[s*.341,-.328,.234],[s*.173,-.446,.205]],.037,alloy);
+          can(g,.417*s,.418,.214,.07,.132,metal,'z');
+        }
         box(g,0,.468,.376,.604,.387,.104,.043,alloy);
         box(g,0,.468,.432,.46,.294,.043,.023,rubber);
         for(let j=-1;j<=1;j++)box(g,j*.132,.524,.469,.084,.066,.043,.01,j===0?red:led);
@@ -970,6 +1143,15 @@ function createDroidModel(canvas,invalidate){
         vent(g,0,.462,.383,3,w*.883,.058);
         box(g,0,.234,.265,.224,.072,.066,.008,led);
       }
+    }
+    if(v===23){
+      for(let j=0;j<6;j++)can(g,0,-.012-j*.064,0,.269,.029,metal);
+      for(const sign of both){
+        can(g,.19*sign,-.19,.225,.029,.425,trim);
+        can(g,.14*sign,-.19,.204,.013,.425,copper);
+      }
+      box(g,0,.183,.329,.291,.107,.153,.022,metal);
+      can(g,0,.178,.411,.039,.038,amber,'z');
     }
     can(g,0,-.219,0,w*.352,.599,joint);
     for(let j=0;j<7;j++){
@@ -1002,11 +1184,19 @@ function createDroidModel(canvas,invalidate){
       }
       can(arm,0,-.389,0,.082,.596,metal);
       can(arm,0,-.353,0,slender?.087:.138,.336,shell);
+      if(v===11||slender)for(const side of both){
+        can(arm,side*.084,-.381,.058,.026,.518,trim);
+        can(arm,side*.084,-.464,.058,.034,.193,joint);
+      }
       const elbow=group(arm,0,-.64,0);
       elbow.rotation.x=s===1?-.67:-.237;
       can(elbow,0,0,0,.134,.25,metal,'x');
       can(elbow,.128*s,0,0,.081,.031,brass,'x');
       if(heavy){
+        for(const side of both){
+          can(elbow,side*.066,-.369,.164,.064,.468,metal);
+          can(elbow,side*.066,-.605,.164,.053,.086,black);
+        }
         can(elbow,0,-.351,0,.179,.543,shell,'y',.141);
         for(let i=0;i<4;i++)band(elbow,-.303-i*.056,.177,.033,color);
       }
@@ -1174,6 +1364,7 @@ function createDroidModel(canvas,invalidate){
     const [depth,height,socket]=droidMounts[config.head];
     joints.optic.position.set(0,height,depth);
     joints.gear.position.set([6,11,12,16,17].includes(config.head)?.38:.519,socket,-.227);
+    joints.gear.visible=config.gear!==5||![7,11,18,19,20].includes(config.head);
     joints.gear.scale.setScalar(config.gear===5?.42:1);
     neck.scale.setScalar(droidScale(config));
   }
@@ -1194,7 +1385,10 @@ function createDroidModel(canvas,invalidate){
     positionDroid(pose);
     engine.render(scene,camera);
   }
-  function positionDroid({t,yaw,pitch,look,sleep,joy,wave,spin,lift,swap,which,energy}){
+  function positionDroid({t,yaw,pitch,look,sleep,joy,wave,spin,lift,swap,which,energy,assembly=0}){
+    white.color.set(0xe9ffff).multiplyScalar(1-.94*sleep);
+    red.color.set(0xff503a).multiplyScalar(1-.96*sleep);
+    amber.color.set(0xffac45).multiplyScalar(1-.94*sleep);
     eyeGold.color.set(energy||0xffed99).multiplyScalar(1.52-1.39*sleep);
     const roller=[1,12].includes(design.body),hover=[3,19,25,27].includes(design.body);
     led.color.set(energy||design.light).multiplyScalar((1-.94*sleep)*(1+.55*joy));
@@ -1203,6 +1397,7 @@ function createDroidModel(canvas,invalidate){
     const fixed=[9,10,28].includes(design.body);
     root.position.y+=droidLift(design.body);
     neck.position.y=droidKits[design.body][6];
+    neck.position.z=design.body===20?.143:design.body===21?.156:0;
     neck.rotation.set(.09*sleep-(roller||hover?.128:.05)*joy,
       look*.32+.059*Math.sin(t*1.62)+wave*(design.head===6?.173:.59)*Math.sin(t*9.31),roller?.163*wave:.025*wave);
     if(design.head===6)neck.rotation.z=-.149+.036*Math.sin(t*1.47)+.092*wave;
@@ -1213,12 +1408,13 @@ function createDroidModel(canvas,invalidate){
       arm.rotation.x=wave*.17;
       root.position.y-=.058;
     }else neck.position.x=0;
+    if(design.body===20)neck.rotation.y*=.22;
     if(fixed)neck.rotation.set(0,wave*.035*Math.sin(t*9),0);
     joints.body.position.y=roller?-.611:0;
     joints.body.rotation.set(roller?.273+Math.sin(t*1.24)*.17+joy*.58:0,roller?-.17:0,roller?-.115:0);
     joints.gear.rotation.z=.055*Math.sin(t*2.1)+.21*wave;
     for(const [key,joint] of Object.entries(joints)){
-      const d=which===key?swap:0;
+      const d=(which===key?swap:0)+assembly*({body:.32,head:.514,gear:1.017,optic:1.026}[key]);
       joint.userData.unit.position.set(0,key==='body'?-d:key==='optic'?0:d,key==='optic'?d:0);
     }
   }
@@ -1284,7 +1480,7 @@ function droidPortrait(row){
 // Each offset is the center of the cropped image, in local model units.
 function createFlatDroid(canvas,sharedSources,invalidate){
   const thumbnail=!!sharedSources;
-  const centers={"body":[[0.066,-0.61],[0.001,0],[0.055,-0.613],[-0.005,-0.488],[0.067,-0.618],[0.055,-0.613],[-0.115,0.04],[-0.008,-0.144],[-0.008,-0.368],[0.008,-1.04],[0.008,-0.621],[-0.008,-0.369],[0.001,0],[0.062,-0.612],[-0.008,-0.368],[-0.008,-0.369],[-0.026,-0.453],[0.035,-0.326],[-0.008,-0.369],[0.056,-0.742],[-0.026,-0.37],[-0.162,-0.158],[-0.008,-0.144],[-0.008,-0.369],[0.066,-0.61],[-0.113,-0.465],[-0.026,-0.37],[0.019,-0.855],[0.008,-1.04],[-0.115,0.04],[0.066,-0.61]],"head":[[-0.02,0.519],[-0.022,0.568],[-0.022,0.497],[-0.024,0.493],[-0.061,0.494],[-0.028,0.5],[-0.049,0.966],[0.037,0.907],[-0.032,0.745],[-0.002,0.604],[-0.002,0.374],[-0.021,0.86],[-0.021,0.957],[-0.02,0.747],[0.197,0.754],[0.011,0.539],[-0.058,0.9],[-0.14,0.85]],"optic":[[0.017,0.004],[-0.009,0.004],[-0.006,-0.002],[-0.021,0.004],[-0.049,0.004],[-0.026,0.017],[0.01,0.002],[-0.002,0.006],[-0.033,-0.013],[-0.006,-0.002],[-0.008,-0.002],[-0.005,-0.004],[-0.039,0.009],[-0.044,-0.014],[0,0.016],[0.011,-0.015],[0.008,0.002],[-0.017,-0.009]],"gear":[[-0.002,0.373],[0.012,0.373],[-0.031,0.285],[-0.012,0.174],[-0.021,0.309],[-0.004,0.128]]};
+  const centers={"body":[[0.066,-0.61],[0.001,0],[0.055,-0.613],[-0.005,-0.488],[0.067,-0.618],[0.055,-0.613],[-0.115,0.04],[-0.008,-0.144],[-0.008,-0.368],[0.008,-1.04],[0.008,-0.621],[-0.008,-0.397],[0.001,0],[0.062,-0.612],[-0.008,-0.396],[-0.008,-0.396],[-0.026,-0.453],[0.035,-0.326],[-0.008,-0.369],[0.056,-0.742],[-0.026,-0.378],[-0.162,-0.158],[-0.008,-0.144],[-0.008,-0.395],[0.066,-0.61],[-0.113,-0.465],[-0.026,-0.396],[0.019,-0.855],[0.008,-1.04],[-0.115,0.04],[0.066,-0.61]],"head":[[-0.02,0.519],[-0.022,0.568],[-0.022,0.497],[-0.024,0.493],[-0.061,0.494],[-0.028,0.5],[-0.049,0.966],[0.022,0.658],[-0.032,0.745],[-0.002,0.604],[-0.002,0.374],[-0.006,0.896],[-0.021,0.957],[-0.02,0.747],[0.197,0.754],[0.011,0.539],[-0.061,0.833],[-0.14,0.85],[-0.155,0.677],[-0.014,0.57],[-0.27,0.696]],"optic":[[0.017,0.004],[-0.009,0.004],[-0.006,-0.002],[-0.021,0.004],[-0.049,0.004],[-0.026,0.017],[0.01,0.002],[0.019,0.003],[-0.033,-0.013],[-0.006,-0.002],[-0.008,-0.002],[0.008,0.003],[-0.039,0.009],[-0.044,-0.014],[0,0.016],[0.011,-0.015],[0.028,0.002],[-0.017,-0.009],[0,0],[0.005,0.018]],"gear":[[-0.002,0.373],[0.012,0.373],[-0.031,0.285],[-0.012,0.174],[-0.021,0.309],[-0.004,0.128]]};
   const ctx=canvas.getContext('2d'),sources=sharedSources||new Map(),sprites=new Map();
   let design,pose;
   function update(row){design=row}
@@ -1350,12 +1546,12 @@ function createFlatDroid(canvas,sharedSources,invalidate){
     ctx.save();
     if(roll){ctx.translate(0,.611);ctx.rotate(-.21+Math.sin(t)*.12+joy*.34)}
     piece('body',0,0);ctx.restore();
-    ctx.translate(look*.049,-neck);
+    ctx.translate(look*.049,-neck-(pose.assembly||0)*.45);
     ctx.rotate((design.head===6?.107:0)+Math.sin(t)*.026+wave*Math.sin(t*9)*.107);
     const size=droidScale(design);ctx.scale(size,size);
     piece('head',0,0);
     piece('optic',-.267*optic[0],optic[1]-.07*optic[0]);
-    piece('gear',.529,optic[2],design.gear===5?.42:1);
+    if(design.gear!==5||![7,11,18,19,20].includes(design.head))piece('gear',.529,optic[2],design.gear===5?.42:1);
   }
   // Compose from the same decoded layers as the flat workbench. Avoid
   // recoloring the original full-resolution layers for every gallery card.

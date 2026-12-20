@@ -1,12 +1,12 @@
-// Keep the ceremony local. The only information in a share link is the room.
+// Droid builds and journey progress are local to this browser.
 (()=>{
   const worlds=journeyWorlds;
   const parts={
     body:['R2-D2','BB-9E','Crawler','Scout probe','Walker','Hauler','C-3PO','B1 battle','Pit droid','Gonk','Mouse','K-2SO',
       'BB-8','Chopper','IG-11','HK-47','BD-1','D-O','L3-37','Probe','B2 super','Droideka','B1 security','2-1B','R5 unit',
       'Sentry','Dark trooper','Viper','Power droid','Red protocol','Green R-unit'],
-    head:['Alloy dome','Split dome','Taper','Box','Visor','Turret','Protocol','B1','Pit hood','Power box','Wedge','Security','IG stack','Explorer','Cone','Probe','Angular','Helmet'],
-    optic:['Survey','Twin','Beacon','Hood','Tracker','Scan bar','Gold eyes','Scout','Mono','Readout','Strip','Patrol','Binocular','Scope','Slits','Triad','Medic','Red ring'],
+    head:['Alloy dome','Split dome','Taper','Box','Visor','Turret','Protocol','B1','Pit hood','Power box','Wedge','Security','IG stack','Explorer','Cone','Probe','Angular','Helmet','B2 armor','2-1B','Droideka'],
+    optic:['Survey','Twin','Beacon','Hood','Tracker','Scan bar','Gold eyes','Scout','Mono','Readout','Strip','Patrol','Binocular','Scope','Slits','Triad','Medic','Red ring','B2 slit','Stalks'],
     gear:['Aerial','Relay','Dish','Strobe','Scope','Socket'],
     finish:finishes.map(row=>row[0]),
     voice:['Chirp','Giggle','Rumble','Whistle','Echo','Melody']
@@ -36,6 +36,11 @@
   function loadFleet(){
     try{
       return JSON.parse(localStorage.getItem(storage)).filter(valid).map(row=>{
+        // Only replace the previous complete stock pair. Keep combinations the pilot chose.
+        const legacy={20:[11,14],21:[16,14],23:[11,16]}[row.body];
+        if(legacy&&row.head===legacy[0]&&row.optic===legacy[1]){
+          [row.head,row.optic]=droidKits[row.body];
+        }
         const m=row.memory;
         if(!m||typeof m!=='object')return row;
         const crystal=i=>Number.isInteger(i)&&i>=0&&i<crystals.length;
@@ -100,17 +105,23 @@
     const still=reduced.matches,elapsed=(now-started)/1000;
     const u=clamp(elapsed/(action==='spin'?1.32:1.78),0,1),curve=u*u*(3-2*u);
     const happy=action&&u<1?Math.min(1,u*5,(1-u)*4):0;
-    const waking=clamp((now-wakeTime)/660,0,1);
-    const sleep=mode==='link-up'?1:mode==='waking'&&!still?1-waking:0;
+    const boot=mode==='waking',tBoot=(now-wakeTime)/1000;
+    const ramp=(a,b)=>{const f=clamp((tBoot-a)/(b-a),0,1);return f*f*(3-2*f)};
+    const rise=boot&&!still?ramp(0,.84)-ramp(1.32,2.31):0;
+    const awake=boot&&!still?ramp(2.53,2.71)-.72*ramp(2.79,2.91)+.72*ramp(2.97,3.21):1;
+    const scan=boot&&!still?ramp(3.17,3.83)-2*ramp(3.86,4.54)+ramp(4.64,5.42):0;
+    const sleep=mode==='link-up'?1:1-awake;
+    const closeUp=boot&&!still?ramp(2.36,3.46)-ramp(4.68,5.51):0;
+    if(boot)$('charge-fill').style.transform='scaleX('+clamp((still?8:tBoot)/5.64,0,1)+')';
     const spin=action==='spin'&&!still?curve*Math.PI*2:0;
     const lift=still?0:Math.sin(Math.PI*u)*happy*(action==='spin'?.34:.16);
     const swap=still?0:Math.pow(1-clamp((now-partChange)/410,0,1),2)*.35;
     if(mode==='builder'&&category==='finish'&&pendingFinishes.length&&!sheet)paintPreviews();
-    machine.render({w:canvas.clientWidth,h:canvas.clientHeight,t:still?0:now*.001,yaw:mini?.31:yaw,
-      zoom:mini?1:zoom,pitch:mini?0:pitch,look:mini?.63:look,sleep,joy:still?Number(action!==''&&u<1):happy,
+    machine.render({w:canvas.clientWidth,h:canvas.clientHeight,t:still?0:now*.001,yaw:mini?.31:yaw+rise*1.103+scan*.077,
+      zoom:mini?1:zoom-.14*rise+.66*closeUp,pitch:mini?0:pitch,look:mini?.63:look+1.56*scan,sleep,assembly:rise,joy:still?Number(action!==''&&u<1):happy,
       wave:still?0:happy,spin,lift,swap,which:partKey,mini,energy:mode==='forge'&&power?palette[build.crystal]:null});
     clearTimeout(nextFrame);
-    if(!still||action&&u<1)nextFrame=setTimeout(cue,mini&&u===1?100:32);
+    if(!still||action&&u<1||boot)nextFrame=setTimeout(cue,mini&&u===1?100:32);
   }
   new ResizeObserver(cue).observe(canvas);
   reduced.addEventListener('change',cue);
@@ -387,7 +398,10 @@
   function step(next){
     clearTimeout(timer);
     mode=next;
-    for(const name of ['builder','link-up','bond'])$(name).hidden=name!==next&&!(name==='link-up'&&next==='waking');
+    for(const name of ['builder','link-up','bond'])$(name).hidden=name!==next;
+    $('ignition').hidden=next!=='waking';
+    hangar.dataset.mode=next;
+    hangar.dataset.phase='';
     $('bot-tools').hidden=next!=='builder';
     $('signal').textContent='';
     hangar.classList.toggle('charging',next==='waking');
@@ -438,12 +452,37 @@
     bot.name=$('bot-name').value.trim()||'Pip';
     $('bot-name').disabled=$('rename').disabled=$('rebuild').disabled=true;
     pair();step('waking');
-    $('signal').textContent='Powering up';
     wakeTime=performance.now();
-    tone(68,513,.72,.09,'triangle');tone(230,1310,.57,.042);
-    navigator.vibrate?.([15,20,35]);
-    timer=setTimeout(()=>step('bond'),reduced.matches?120:790);
+    $('boot-label').textContent=bot.name+'   /   '+personality(bot);
+    const stages=[
+      [0,'assemble','Fitting the last pieces',62,267],
+      [1280,'lock','Locking the head in place',374,87],
+      [2270,'core','A heartbeat in the core',72,156],
+      [2600,'eyes','Optics online',222,1137],
+      [3210,'scan','Looking for you',450,833],
+      [4550,'found','I see you, '+bot.pilot+'!',586,1115]
+    ];
+    function advance(n){
+      if(mode!=='waking')return;
+      if(n===stages.length){step('bond');return}
+      const [start,phase,line,hz,end]=stages[n];
+      hangar.dataset.phase=phase;$('boot-line').textContent=line;
+      if(!document.hidden){
+        tone(hz,end,n===0?1.66:.64,.073,'triangle');
+        if(n===2||n===3)navigator.vibrate?.([28,74,22]);
+        if(n===4||n===5)chirp();
+      }
+      timer=setTimeout(()=>advance(n+1),(stages[n+1]?.[0]||5670)-start);
+    }
+    advance(reduced.matches?5:0);
   }
+  for(let j=0;j<30;j++){
+    const spark=document.createElement('i');
+    spark.style.setProperty('--x',((j*71)%92+4)+'%');
+    spark.style.setProperty('--lag',-(j%13)*.17+'s');
+    $('scan').append(spark);
+  }
+  $('skip-boot').onclick=()=>{if(mode==='waking')step('bond')};
   cells.forEach(cell=>{
     cell.onclick=()=>charge(cell);
     // Each touch gets its own pointer, even when both players tap at once.
@@ -520,9 +559,10 @@
   });
   $('practice').onclick=()=>{location.hash='training'};
   function room(){
-    const route=location.hash.slice(1)||(location.protocol==='file:'?'ceremony':'forge');
+    const route=familyMessage.route(location.hash.slice(1))||(location.protocol==='file:'?'ceremony':'forge');
+    if($('dad-dialog').open)$('dad-dialog').close();
     const inBay=['droid','droid-finish','c3po'].includes(route);
-    const traveling=['ceremony','trials','training','oath','holocron'].includes(route);
+    const traveling=['dad','ceremony','trials','training','oath','holocron'].includes(route);
     story.stop();
     viewCanvas.tabIndex=0;viewCanvas.removeAttribute('aria-hidden');
     if(route==='c3po'){
@@ -535,8 +575,9 @@
       mode='journey';
       $('guide').append(canvas);canvas.tabIndex=-1;canvas.setAttribute('aria-hidden',true);
       if(route==='training'&&!forgeTouched&&bot.memory?.saber)select({...bot.memory.saber},'all');
-      story.open(route);
-      if(route!=='ceremony')refresh();
+      story.open(route==='dad'?'ceremony':route);
+      if(route==='dad')familyMessage.open();
+      else if(route!=='ceremony')refresh();
     }else if(inBay){
       $('mount').append(canvas);canvas.tabIndex=0;canvas.removeAttribute('aria-hidden');
       category=route==='droid-finish'?'finish':'body';

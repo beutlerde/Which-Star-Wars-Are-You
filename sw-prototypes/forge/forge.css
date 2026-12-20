@@ -840,3 +840,111 @@ header h1{white-space:nowrap}
 #promise button{position:relative}
 #promise .sealed:after{content:"✓";position:absolute;right:7px}
 #voyage[data-scene=sky] #cosmos{-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}
+
+/* Flight deck and local landmarks */
+#ships{width:min(94vw,610px)}
+#ships .dialog-heading{justify-content:space-between}
+#ship-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ship-list img{height:min(24dvh,186px);max-width:none;width:100%;object-fit:contain}
+#ship-list button{padding:0 4px 14px;letter-spacing:.03em;white-space:normal}
+#ship-choice{pointer-events:auto;margin-top:9px;height:34px;font-size:16px;color:var(--ice);padding:0 14px;background:#0b1f30df}
+#ship-choice svg{width:17px}
+#voyage[data-local=true][data-scene=arrival]:before{
+  width:max(100%,86dvh);top:12%;height:76%;mask-image:linear-gradient(transparent,#000 15%,#000 87%,transparent);
+}
+#voyage[data-local=true][data-scene=arrival]:after{background:linear-gradient(#000714aa,#00071460 19%,transparent 35%,transparent 69%,#060d1b95 82%)}
+#voyage[data-local=true][data-scene=arrival] #mission{margin-top:12px}
+@media(max-aspect-ratio:3/4){
+  #voyage[data-local=true][data-scene=arrival]:before{width:117%;top:19%;height:57%}
+}
+@media(max-height:710px){#ship-choice{height:30px;margin-top:6px;font-size:14px}}
+@media(max-height:560px) and (orientation:landscape){
+  #voyage[data-local=true][data-scene=arrival]:before{top:4%;height:89%}
+}
+
+/* Power-up */
+#ignition{padding:24px 20px max(18px,env(safe-area-inset-bottom));text-align:center}
+#ignition h2{justify-content:center;letter-spacing:.07em;font-size:clamp(15px,3.6vw,22px);overflow-wrap:anywhere;display:block}
+.charge-track{max-width:450px;margin:19px auto 6px;height:4px;background:#223549}
+#charge-fill{height:100%;background:#87f7ff;box-shadow:0 0 12px #60cfff;transform-origin:left;transform:scaleX(0)}
+#skip-boot{font-size:15px;min-height:38px;color:#adbbcf}
+#scan{position:absolute;inset:5% 0;pointer-events:none;display:none}
+#hangar[data-mode=waking] #scan{display:block}
+#hangar[data-mode=waking] #mount{pointer-events:none}
+#hangar[data-mode=waking] .room{filter:brightness(.49)}
+#hangar[data-mode=waking] #bot{filter:drop-shadow(0 0 13px color-mix(in srgb,var(--signal) 50%,transparent))}
+#hangar[data-mode=link-up] #bot,#hangar[data-mode=waking]:is([data-phase=lock],[data-phase=core]) #bot{filter:brightness(.52)}
+#hangar[data-mode=waking][data-phase=eyes] #bot{filter:brightness(1.26) drop-shadow(0 0 22px var(--signal))}
+#hangar[data-mode=waking]:is([data-phase=scan],[data-phase=found]) .landing{opacity:.25}
+#hangar[data-mode=waking] header{opacity:.4}
+#hangar[data-mode=waking] header button:not(#bot-sound){visibility:hidden}
+#scan i{position:absolute;bottom:3%;left:var(--x);width:3px;height:3px;background:#e0fcff;box-shadow:0 0 8px 2px var(--signal);border-radius:50%;animation:sparkUp 2.3s var(--lag) linear infinite}
+#scan div{position:absolute;top:12%;width:min(700px,90%);left:50%;transform:translateX(-50%);height:2px;background:linear-gradient(90deg,transparent,var(--signal),white,var(--signal),transparent);box-shadow:0 0 16px var(--signal);animation:scanner 2.2s ease-in-out both}
+@keyframes sparkUp{0%{opacity:0}24%{opacity:.85}100%{opacity:0;bottom:94%;transform:translateX(29px)}}
+@keyframes scanner{0%{opacity:0}10%,76%{opacity:.96}100%{top:94%;opacity:0}}
+@media(prefers-reduced-motion:reduce){#hangar[data-mode=waking] #scan{display:none}}
+
+/* Touch controls for the cave and training hall */
+#kyber-picker{width:min(93vw,720px);padding:18px}
+#kyber-picker .dialog-heading{justify-content:space-between;margin:0 0 14px}
+#kyber-list{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px;max-height:70dvh;overflow:auto}
+#kyber-list img{width:76%;height:clamp(58px,10dvh,106px)}
+#voyage[data-scene=courage] #mission-detail,#voyage[data-scene=training] #mission-detail{flex-direction:column}
+#echo-marks,#shields{display:flex;gap:8px;align-items:center;justify-content:center}
+#echo-marks b{width:22px;height:6px;background:#172c40;border-radius:3px;border:1px solid #abc8ea85}
+#echo-marks .played,#shields .live{background:var(--ice);box-shadow:0 0 9px #5aeaff88}
+#echo-marks .now{background:#ffdf94}
+.target.singing{border:3px solid white;background:radial-gradient(#fff4,transparent);box-shadow:0 0 32px 7px var(--key),inset 0 0 28px var(--key)}
+.target.singing span{color:#041625;background:white;box-shadow:0 0 16px var(--key)}
+.target.dial.pointed{outline:2px dashed #fff7ce}
+#force-gauge{position:relative;width:265px;max-width:100%;height:22px;margin:5px 0 9px;border:1px solid #7895af;border-radius:7px;background:linear-gradient(#040d19,#1e3c54)}
+#force-band{position:absolute;height:100%;background:#0caf85;border-inline:2px solid #aeffdf;box-shadow:0 0 12px #0ef8ad77;border-radius:3px}
+#force-pointer{position:absolute;top:-5px;bottom:-5px;width:5px;border-radius:4px;transform:translateX(-50%);background:white;box-shadow:0 0 6px white}
+#force-gauge.miss{border-color:#ff875b;box-shadow:0 0 16px #ff493973}
+#commands .on-beat{background:#84f7c4;border-color:#bbffe9}
+#shields{height:17px}
+#shields span{font-size:14px;color:#c5e6fa;margin-left:4px}
+#shields i{display:block;width:19px;height:9px;background:#4d3642;border-radius:2px;transform:skew(-22deg)}
+.incoming{--attack:#ff6539;--charge:0deg;color:white;box-shadow:0 0 12px #050b1a95;transition:none}
+.incoming.feint{--attack:#3cdeff}
+.incoming:before{content:"";position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(var(--attack) var(--charge),#1720298a 0);mask:radial-gradient(transparent 61%,black 63%)}
+.incoming>span{top:98%;font-size:14px;color:#fff;border-color:var(--attack);padding:4px 12px;font-weight:700}
+.incoming.feint>span{color:var(--ice)}
+.shield-hit:after{position:absolute;inset:0;box-shadow:inset 0 0 52px #f62d278c;content:"";pointer-events:none}
+#voyage[data-scene=training] #speech{min-height:84px}
+#voyage[data-scene=training] #words{font-variant-numeric:tabular-nums}
+#voyage[data-scene=training] #commands{min-width:178px}
+#voyage[data-scene=wisdom] #commands{flex-direction:row}
+@media(max-width:790px) and (orientation:portrait),(max-width:559px){
+  #kyber-list{grid-template-columns:repeat(3,1fr)}
+  #kyber-picker h2{font-size:14px}
+  #force-gauge{width:100%;flex-basis:100%;margin:4px 5px 7px}
+  #voyage[data-scene=training] #speech{min-height:86px}
+  #voyage[data-scene=training] #commands button{flex:1}
+  #commands button:only-child{width:100%}
+  #voyage[data-scene=courage] #commands button{flex:1}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #force-gauge{width:164px;height:14px;margin:3px 0 6px}
+  #voyage[data-scene=wisdom] #commands{flex-direction:column}
+  #voyage[data-scene=training] #speech{min-height:0}
+}
+
+/* A message for the ceremony */
+#dad-dialog{width:min(92vw,478px);max-height:92dvh;overflow:auto}
+#dad-dialog .dialog-heading{justify-content:space-between}
+#dad-dialog h2{font-size:16px}
+#dad-form p{line-height:1.32;color:#d6e9f5}
+#dad-form label{display:flex;justify-content:space-between;color:var(--ice)}
+#dad-note{background:#050e19;color:white;padding:12px;border-radius:8px;border:1px solid #6599b3;width:100%;font:inherit;resize:vertical;margin:6px auto 14px}
+#dad-form>.outline{width:100%;margin-top:10px}
+#dad-form .privacy{font-size:15px;color:#b4c8db}
+#dad-form #dad-status{color:var(--ice);margin-bottom:0}
+#dad-form input{margin-bottom:12px}
+#dad-output .outline{width:48%}
+#routes button:last-child{color:#ffda98}
+#voyage[data-scene=oath] #mission-detail{max-width:540px;margin:12px auto 0;font-size:clamp(18px,2.1vw,26px);color:#ffe1aa}
+#voyage[data-scene=oath] #commands button{min-width:200px}
+#voyage[data-scene=holocron] #words{white-space:pre-line}
+#voyage[data-scene=training] #commands .outline{padding-inline:12px}
+@media(max-width:440px){#dad-dialog{padding:17px}#dad-dialog h2{font-size:14px}#dad-form>.outline{font-size:16px}}
