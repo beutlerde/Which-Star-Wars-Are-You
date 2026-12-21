@@ -30,6 +30,11 @@ function createJourneyStage(canvas){
       }else{canvas.width=w*2;canvas.height=h*2}
     }
     const t=reduced.matches?0:Math.max(0,now-start)*.001;
+    const zoom=!state.close?1:kind==='jedi'?1.92:state.crew===1?1.52:state.crew===6?1.48:1.79;
+    const center=!state.close?0:kind==='jedi'?1.18:state.crew===1?.354:state.crew===6?.793:1.04;
+    if(cam.zoom!==zoom||cam.position.y!==center){
+      cam.zoom=zoom;cam.position.y=center;cam.updateProjectionMatrix();
+    }
     if(engine){tick(t);engine.render(scene,cam)}
     else flat(t);
     clearTimeout(timer);
@@ -51,6 +56,19 @@ function createJourneyStage(canvas){
         if(next==='courage')beacons(add);
         if(next==='compassion'||next==='scouts')rescue(add);
         if(next==='balance')balance(add);
+        if(next==='depot'){
+          const id=state.crew,rig=group(root),base=group(rig);
+          base.position.y=id===1?-1.55:-2.24;
+          base.scale.setScalar(id===1?1.18:id===6?1.398:1);
+          const pose=id===1||id===6?forceFriend(T,base,id===1):helmetFriend(T,base,id);
+          const light=flare(root,ice,0,base.position.y,-.69,4,.48);
+          light.scale.y=.61;
+          oval(root,new T.MeshBasicMaterial({color:0x031423,transparent:true,opacity:.72}),0,base.position.y,-.4,1.06,.135,.28);
+          add(t=>{
+            rig.rotation.set(.19*state.tilt,state.yaw-.19,0);
+            pose(t);
+          });
+        }
         if(next==='jedi'||next==='handstand')add(makeJedi(T,root,flare,state));
         if(next==='wisdom')dial(add);
         if(next==='reveal')reveal(add);
@@ -306,16 +324,40 @@ function createJourneyStage(canvas){
     });
     rockSites.forEach(([x,y],i)=>{
       const rock=group(root,x,y,1.84);
-      const m=mesh(rock,new T.DodecahedronGeometry(.966),new T.MeshPhongMaterial({color:0x354963,flatShading:true}));
-      edges(rock,m,0x7c9fba,.42);
-      const mark=gem(rock,ice,.58,0,.05,.873);
-      flare(rock,ice,0,.05,1,.98,.56);
+      const stone=new T.IcosahedronGeometry(.913,1),v=stone.attributes.position;
+      for(let j=0;j<v.count;j++){
+        const a=v.getX(j),b=v.getY(j),c=v.getZ(j);
+        const f=1+.069*Math.sin(a*9+b*7+c*5+i*2);
+        v.setXYZ(j,(a+.067*b)*f,b*f*.947,c*f);
+      }
+      stone.computeVertexNormals();
+      const m=mesh(rock,stone,new T.MeshPhongMaterial({color:0x374c6a,flatShading:true}));
+      edges(rock,m,0x7793a7,.139);
+      const mark=gem(rock,ice,.58,0,.05,.931);
+      const glow=flare(rock,ice,0,.05,1,.98,.56);
+      const halo=flare(rock,ice,0,0,-.92,3.86,.5);
+      const grains=Array.from({length:15},(_,n)=>oval(rock,n%2?basic(ice):m.material,0,0,0,.014+(n%4)*.011));
       add(t=>{
-        const f=progress(t,state.bits[i],.89);
-        rock.position.set(x+Math.sign(x)*f*1.58,y+f*4.89,1.84);
-        const pulse=rockShake(t,i);
-        rock.position.x+=pulse[0];rock.position.y+=pulse[1];
-        rock.rotation.z=f*1.4+pulse[0]*.84;rock.scale.setScalar(1-f);rock.visible=f<1;
+        const lift=state.lifting?.i===i?state.lifting.pose:null;
+        const [dx,dy]=rockShake(t,i);
+        rock.visible=!state.bits[i]&&(lift?.alpha??1)>0;
+        rock.position.set(x+dx+(lift?.x||0),y+dy+(lift?.y||0),1.84);
+        rock.rotation.z=(lift?.roll||0)+dx*.84;
+        const power=lift?.glow||0;
+        glow.scale.setScalar(1+power*.94);halo.material.opacity=power*.94;
+        m.material.emissive.setHex(0x1f6692).multiplyScalar(power*.49);
+        if(lift?.alpha<1){
+          rock.traverse(part=>{
+            if(part.material){part.material.transparent=true;part.material.opacity=lift.alpha}
+          });
+        }
+        grains.forEach((g,n)=>{
+          g.visible=power>0&&!reduced.matches;
+          if(!g.visible)return;
+          const a=t*.85+n*2.4,r=1.06+.12*Math.sin(n+t*3);
+          g.position.set(Math.cos(a)*r,Math.sin(a)*r,.32*Math.sin(a*3));
+          g.scale.setScalar(power*(.012+n%4*.012));
+        });
         mark.rotation.y=t;
       });
     });
@@ -482,6 +524,7 @@ function createJourneyStage(canvas){
     const c=canvas.getContext('2d');
     c.setTransform(2*unit,0,0,2*unit,width,height);
     c.clearRect(-cam.right,-cam.top,2*cam.right,2*cam.top);
+    if(state.close){c.scale(cam.zoom,cam.zoom);c.translate(0,cam.position.y)}
     c.lineWidth=.043;c.strokeStyle='#f5ca7e';c.shadowColor='#85edff';c.shadowBlur=10;
     function circle(x,y,r,fill){
       c.beginPath();c.arc(x,y,r,0,tau);
@@ -542,16 +585,24 @@ function createJourneyStage(canvas){
       if(pic?.naturalWidth)c.drawImage(pic,-3,-3,6,6);
       c.restore();
       if(kind==='compassion')rockSites.forEach(([x,y],i)=>{
-        const f=progress(t,state.bits[i],.89);
-        if(f>=1)return;
+        if(state.bits[i])return;
+        const lift=state.lifting?.i===i?state.lifting.pose:null;
         const [dx,dy]=rockShake(t,i);
-        c.save();c.translate(x+dx+Math.sign(x)*1.58*f,-y-dy-4.89*f);c.scale(1-f,1-f);
+        c.save();c.translate(x+dx+(lift?.x||0),-y-dy-(lift?.y||0));c.rotate(-(lift?.roll||0));
+        c.globalAlpha=lift?.alpha??1;c.shadowColor='#82faff';c.shadowBlur=30*(lift?.glow||0);
         circle(0,0,.86,'#293951');diamond(0,0,.31,'#8ceeff');c.restore();
       });
     }else if(kind==='balance'){
       c.fillStyle='#6bfac32b';c.fillRect(-1.67,-state.band,3.34,2*state.band);
       c.strokeStyle='#8affcd';c.strokeRect(-1.67,-state.band,3.34,2*state.band);
       circle(0,-state.height,.845,'#293951');diamond(0,-state.height,.316,'#8ceeff');
+    }else if(kind==='depot'){
+      const file='art/crew-'+state.crew+'.webp';
+      if(!images.has(file)){const img=new Image();img.onload=cue;images.set(file,img);img.src=asset(file)}
+      const art=images.get(file);c.save();c.shadowBlur=0;
+      if(Math.cos(state.yaw)<0)c.scale(-1,1);
+      if(art.naturalWidth)c.drawImage(art,-3,-3,6,6);
+      c.restore();
     }else if(kind==='jedi'||kind==='handstand'){
       drawFlatJedi(c,state,images,cue);
     }else if(kind==='wisdom'){

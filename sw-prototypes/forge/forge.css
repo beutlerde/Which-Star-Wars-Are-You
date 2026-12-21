@@ -957,7 +957,6 @@ header h1{white-space:nowrap}
 #voyage:is([data-scene=jedi],[data-scene=balance]):before{background-image:url(art/temple.webp);background-size:cover}
 #voyage:is([data-scene=scouts],[data-scene=jedi]) #space-stage{cursor:grab}
 #ally{position:absolute;left:6%;bottom:5%;width:clamp(55px,12vw,106px);pointer-events:none;filter:drop-shadow(0 0 12px #79dbff5c)}
-#voyage[data-scene=jedi] #ally{width:clamp(100px,25vw,215px);left:calc(50% - min(46vw,430px));bottom:13%}
 #ally img,#ally span,#ally svg,.look-tile span svg{display:block;width:100%;height:auto}
 #outfit-tools{position:absolute;bottom:3%;left:4%;right:4%;display:flex;justify-content:space-between;pointer-events:none}
 #outfit-tools button{pointer-events:auto;padding:7px 12px;background:#061321e0;color:var(--ice);font-size:16px}
@@ -1002,11 +1001,8 @@ header h1{white-space:nowrap}
   #outfit-desc{margin:1px 0 6px}
 }
 #mission-detail #altitude{position:absolute;width:1px;height:1px;clip-path:inset(100%)}
-.force-friend{mask-image:radial-gradient(ellipse 53% 51%,black 74%,transparent 99%)}
-#voyage[data-scene=jedi] #ally{bottom:16%}
 #voyage[data-scene=jedi] .closet-tab{font-size:clamp(14px,3.75vw,17px)}
 #voyage[data-scene=handstand]:before{background-image:url(art/temple.webp);background-size:cover}
-#mentor{position:absolute;width:23.5%;height:23.5%;object-fit:contain;transform:translate(-50%,-97%);opacity:.91;filter:drop-shadow(0 0 9px #79efffbb) saturate(.86);pointer-events:none}
 #spirit-level{position:relative;min-width:228px;flex-basis:100%;height:14px;margin:5px 0 10px;border-radius:8px;border:1px solid #bddfff66;background:linear-gradient(to right,#354562 35%,#10845f 35% 65%,#354562 65%)}
 #spirit-level i{position:absolute;top:50%;transform:translate(-50%,-50%);width:17px;height:17px;background:#ffc688;box-shadow:0 0 12px #ffc688;border-radius:50%}
 #spirit-level i.centered{background:#f2fffb;box-shadow:0 0 12px #64ffe8}
@@ -1018,3 +1014,41 @@ header h1{white-space:nowrap}
   #voyage header h1 svg{width:23px}
   #level-chip{padding:0 5px;font-size:13px}
 }
+#force-gauge.lifting{opacity:.46;box-shadow:0 0 22px #7ce8ff80}
+#dad-modes{display:flex;gap:6px;margin:13px 0}
+#dad-modes button{flex:1;padding:6px 2px;min-height:42px;font-size:16px;white-space:normal}
+#dad-modes [aria-pressed=true]{border-color:var(--ice);color:var(--ice);background:#142e40}
+#phrase-picks{display:grid;gap:7px}
+#phrase-picks select{background:#101d30;color:white;border:1px solid #55738b;border-radius:8px;padding:11px;font:inherit;width:100%;min-width:0}
+#dad-digits,#dad-pin{display:block;text-align:center;color:var(--ice);font:600 2rem monospace;letter-spacing:.36em;padding:.35em 0 .35em .36em;margin:12px 0 0;width:100%}
+#dad-send p{line-height:1.38}
+#dad-send .privacy{color:#b6cada;font-size:15px}
+#pin-error{color:#ffd599}
+#voyage[data-scene=oath] #commands button{min-width:0}
+#to-depot{color:var(--ice);padding:0 10px;gap:6px;min-height:41px;background:#0a1b27e0}
+#to-depot svg{width:18px}
+#voyage[data-scene=depot]:before{background-image:linear-gradient(#0313208c,transparent 61%,#011423a3),url(art/workshop.webp);background-size:cover}
+#voyage[data-scene=depot] #space-stage{cursor:grab}
+#voyage[data-scene=depot] .look-tile{min-width:124px;gap:3px}
+#voyage[data-scene=depot] .look-tile img{width:100%;height:clamp(54px,9dvh,102px);object-fit:contain}
+#voyage[data-scene=depot] #wear-actions .primary{flex:1.65}
+#voyage[data-scene=depot] #outfit-desc{line-height:1.24}
+@media(max-width:650px){
+ #bot-tools .rotate-hint{display:none}
+ #bot-tools #to-depot{font-size:15px;min-height:39px;padding-inline:7px}
+ #voyage[data-scene=depot] #wear-actions button{padding-inline:6px;font-size:14px}
+}
+@media(max-width:420px){
+ #to-depot svg,#mix-bot svg{display:none}
+ #bot-tools #to-depot{padding-inline:4px;font-size:14px}
+ #bot-tools .zoom{gap:3px}
+ #voyage[data-scene=depot] .look-tile{min-width:109px}
+}
+@media(max-width:365px){
+ #bot-tools #mix-bot{font-size:0;width:37px}
+ #mix-bot svg{display:block}
+ #voyage[data-scene=depot] #wear-actions button{font-size:12px}
+}
+
+#inspect{position:absolute;top:3%;right:var(--gap);background:#071829c9;z-index:2}
+#inspect[aria-pressed=true]{background:#0a3c4e;color:var(--ice);border-color:currentColor}

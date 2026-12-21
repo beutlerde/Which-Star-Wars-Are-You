@@ -91,6 +91,7 @@
       </header>
       <div class="view-tools" id="bot-tools">
         <button class="shuffle" id="mix-bot"><span data-icon="shuffle"></span>Randomize</button>
+        <button class="outline" id="to-depot" aria-label="Droid Depot · Unlock companions"><span data-icon="collection"></span>Droid Depot</button>
         <span class="rotate-hint"><span data-icon="orbit"></span><span id="bot-hint">Drag to rotate</span></span>
         <div class="zoom">
           <button id="bot-colors"><span class="wheel"></span>Colors</button>
@@ -181,6 +182,7 @@
       <canvas id="cosmos" aria-hidden="true"></canvas>
       <div id="targets"></div>
       <div id="ally" hidden></div>
+      <button id="inspect" class="round" hidden aria-label="Toggle character close-up" aria-pressed="false" data-icon="magnify"></button>
       <div id="outfit-tools" hidden><button id="mix" class="outline">Surprise me</button><button id="album" class="outline">My looks</button></div>
       <div id="planet-controls">
         <button class="round" id="prev-world" aria-label="Previous planet" data-icon="previous"></button>
@@ -218,7 +220,25 @@
   </main>
   <dialog id="dad-dialog" aria-labelledby="dad-heading">
     <div class="dialog-heading"><h2 id="dad-heading">A note from Dad</h2><button id="close-dad" class="round" aria-label="Close" data-icon="close"></button></div>
-    <form id="dad-form">
+    <div id="dad-modes">
+      <button class="outline" data-mode="send">Make code</button>
+      <button class="outline" data-mode="receive">Enter code</button>
+      <button class="outline" data-mode="link">Write note</button>
+    </div>
+    <section id="dad-send">
+      <p>Choose three lines. Read the four digits over the phone or text them to someone with him.</p>
+      <div id="phrase-picks"></div>
+      <output id="dad-digits" aria-label="Message code"></output>
+      <p>He taps <strong>Dad’s code</strong> before making his promise. The words appear at his knighting.</p>
+      <p class="privacy">Works offline with preset lines. Anyone with the code can recreate this note.</p>
+    </section>
+    <form id="dad-receive" hidden>
+      <label for="dad-pin">Type the four numbers Dad gave you.</label>
+      <input id="dad-pin" type="text" inputmode="numeric" autocomplete="off" maxlength="4" required placeholder="0000">
+      <p id="pin-error" role="alert"></p>
+      <button class="primary" type="submit">Save my surprise</button>
+    </form>
+    <form id="dad-form" hidden>
       <p>Write a surprise for his knighting. He’ll see your words after he makes the Jedi promise.</p>
       <label for="dad-note">Your message <span id="note-size"></span></label>
       <textarea id="dad-note" maxlength="92" rows="3" required placeholder="I’m proud of how you helped Tavi. I love you, kiddo."></textarea>
@@ -296,6 +316,8 @@
   <script src="forge.js"></script>
   <script src="ships.js"></script>
   <script src="scout.js"></script>
+  <script src="sculpture.js"></script>
+  <script src="companions.js"></script>
   <script src="jedi.js"></script>
   <script src="academy.js"></script>
   <script src="journey-model.js"></script>

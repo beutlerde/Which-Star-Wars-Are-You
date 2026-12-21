@@ -7,9 +7,9 @@ const vm = require('node:vm');
 const root = resolve(__dirname, '../sw-prototypes/forge');
 const code = ['catalog.js', 'rewards.js', 'journey.js', 'challenges.js', 'ships.js', 'droid-model.js'].map(file => readFileSync(resolve(root, file), 'utf8')).join('\n');
 const { journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
-  makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts } = vm.runInNewContext(
+  forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts } = vm.runInNewContext(
   code + `\n({ journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
-  makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts })`,
+  forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts })`,
   { asset: path => path }
 );
 
@@ -160,10 +160,10 @@ test('higher levels tighten trials and every larger ring puzzle is solvable', ()
   }
 });
 
-test('the three scout rigs and all six hair styles stay in frame with real geometry', () => {
-  const { T, createCaveScout, makeJedi } = vm.runInNewContext(
-    ['vendor/three.min.js', 'model.js', 'scout.js', 'jedi.js'].map(file => readFileSync(resolve(root, file), 'utf8')).join('\n') +
-      '\n;({T:THREE,createCaveScout,makeJedi})',
+test('scouts, companion models, Jedi hair styles and handstand poses stay in frame', () => {
+  const { T, createCaveScout, makeJedi, forceFriend, helmetFriend } = vm.runInNewContext(
+    ['vendor/three.min.js', 'model.js', 'scout.js', 'sculpture.js', 'companions.js', 'jedi.js'].map(file => readFileSync(resolve(root, file), 'utf8')).join('\n') +
+      '\n;({T:THREE,createCaveScout,makeJedi,forceFriend,helmetFriend})',
     { wardrobe, palette: ['#77eeff'], clamp: (v, a, b) => Math.min(b, Math.max(v, a)) }
   );
   const fit = g => {
@@ -179,6 +179,23 @@ test('the three scout rigs and all six hair styles stay in frame with real geome
     }
     for (let j = 0; j < 7; j++) assetExists('scout-' + (7 * i + j) + '.webp');
   }
+  for (let i = 1; i < 7; i++) {
+    const root = new T.Group(), rig = new T.Group();
+    root.add(rig);
+    rig.position.y = i === 1 ? -1.55 : -2.24;
+    rig.scale.setScalar(i === 1 ? 1.18 : i === 6 ? 1.398 : 1);
+    const pose = i === 1 || i === 6 ? forceFriend(T, rig, i === 1) : helmetFriend(T, rig, i);
+    for (const t of [0, 2.3]) { pose(t); fit(root); }
+    assetExists('crew-' + i + '.webp');
+  }
+  const pupil = new T.Group();
+  const state = { handstand: true, look: { Hair: 0, Face: 0, Color: 0, Pants: 1, Robes: 1 }, crystal: 0 };
+  const balance = makeJedi(T, pupil, () => new T.Group(), state);
+  for (const lean of [-.384, 0, .384]) {
+    state.lean = lean;
+    balance(1);
+    fit(pupil);
+  }
   for (let i = 0; i < 6; i++) {
     const root = new T.Group();
     const look = { Hair: i, Face: i, Color: i, Pants: i, Robes: i };
@@ -187,4 +204,37 @@ test('the three scout rigs and all six hair styles stay in frame with real geome
     fit(root);
     for (const file of ['hair-' + i + '.webp', 'padawan-' + i + '.webp', 'cloth-' + i + '.png']) assetExists(file);
   }
+});
+
+test('a Force lift loosens, hovers at full size, then clears before the next turn', () => {
+  for (let rock = 0; rock < 3; rock++) {
+    assert.equal(forceLift(0, rock).y, 0);
+    assert.ok(Math.abs(forceLift(457, rock).y) < .04);
+    const hover = forceLift(2350, rock);
+    assert.ok(hover.y > 1.1 && hover.y < 1.42 && hover.glow === 1);
+    assert.equal(hover.alpha, 1);
+    assert.equal(forceLift(3500, rock).done, false);
+    assert.ok(Math.abs(forceLift(4380, rock).x) > 5);
+    assert.equal(forceLift(4380, rock).done, true);
+    assert.equal(forceLift(500, rock, true).x, 0);
+    assert.equal(forceLift(500, rock, true).y, 0);
+    assert.equal(forceLift(850, rock, true).done, true);
+  }
+});
+
+test('all phone notes fit the keepsake, including leading zeroes and typo detection', () => {
+  const notes = new Set();
+  assert.equal(readDadCode('0253'), 'I’m proud of you. You chose kindness. I’m with you, even far away.');
+  for (let n = 0; n < 1000; n++) {
+    const code = dadCode(...String(n).padStart(3, '0').split('').map(Number));
+    const msg = readDadCode(code);
+    assert.ok(msg.length && msg.length <= 92);
+    notes.add(msg);
+    for (let j = 0; j < 4; j++) {
+      const invalid = code.slice(0, j) + ((Number(code[j]) + 1) % 10) + code.slice(j + 1);
+      assert.equal(readDadCode(invalid), '');
+    }
+  }
+  assert.equal(notes.size, 1000);
+  for (const invalid of ['012', 'a234', '12345']) assert.equal(readDadCode(invalid), '');
 });

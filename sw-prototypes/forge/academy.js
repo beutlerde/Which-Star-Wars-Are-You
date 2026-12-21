@@ -1,35 +1,16 @@
-// Companion portraits use the artwork from the original quiz. Troopers use squad badges.
+// Portraits are generated from the rotatable models in the Depot.
 function crewImage(i){
-  const [name,,,file]=wardrobe.Crew[i];
-  if(file==='clone'||file==='storm'){
-    const badge=document.createElement('span');
-    badge.setAttribute('role','img');badge.setAttribute('aria-label',name);
-    const clone=file==='clone';
-    badge.innerHTML=`<svg viewBox="0 0 100 110" aria-hidden="true">
-      <path fill="#60768c" stroke="#d6ecff" stroke-width="3" d="M8 72V40a42 36 0 0 1 84 0v32L71 99H29Z"/>
-      <path fill="#f8faf6" d="M10 46v-8C10-3 90-4 90 38v8L50 58Z"/>
-      <path fill="${clone?'#3681c7':'#a93832'}" d="${clone?'M41 4H59V43H41Z':'M7 35H93V42H7Z'}"/>
-      <path fill="#0d1c32" d="M13 46L50 52L87 46L80 63L57 67L53 87H47L43 67L20 63Z"/>
-      <path fill="#e4eced" d="M6 53L18 69L39 74L31 96L9 86ZM94 53L82 69L61 74L69 96L91 86Z"/>
-      <path stroke="#152639" stroke-width="5" d="M34 94L42 81H58L66 94M18 75L23 85M82 75L77 85"/>
-    </svg>`;
-    return badge;
-  }
-  const img=new Image();img.alt=name;if(file==='grogu')img.className='force-friend';img.src=asset('art/'+file+'.webp');return img;
+  const img=new Image();img.alt=wardrobe.Crew[i][0];img.src=asset('art/crew-'+i+'.webp');return img;
 }
-function openWardrobe({q,engine,go,getBot,scouts,displayLevel}){
+function openWardrobe({q,engine,go,getBot,scouts,depot,displayLevel}){
   const tabs=$('closet-tabs'),list=$('looks'),desc=$('outfit-desc'),actions=$('wear-actions');
-  let tab='Robes',candidate=null,recalled=-1;
+  let tab=depot?'Crew':'Robes',candidate=depot?(hero.look.Crew||1):null,recalled=-1;
   function button(parent,label,fn,style='outline'){
     const el=document.createElement('button');
     el.type='button';el.textContent=label;el.className=style;el.onclick=fn;parent.append(el);return el;
   }
   function refresh(){
-    $('ally').hidden=true;
-    if(!scouts&&q.look.Crew){
-      $('ally').replaceChildren(crewImage(q.look.Crew));$('ally').hidden=false;
-    }
-    engine.show(scouts?'scouts':'jedi',q);
+    engine.show(depot?'depot':scouts?'scouts':'jedi',q);
   }
   function stats(){
     displayLevel();
@@ -40,7 +21,7 @@ function openWardrobe({q,engine,go,getBot,scouts,displayLevel}){
   }
   function saveLook(){
     const look={...hero.look};
-    hero.closet=[look,...hero.closet.filter(row=>Object.keys(wardrobe).some(k=>row[k]!==look[k]))].slice(0,6);
+    hero.closet=[look,...hero.closet.filter(row=>Object.keys(wardrobe).some(k=>k!=='Crew'&&row[k]!==look[k]))].slice(0,6);
     journeyAccount.save();desc.textContent='Saved to My looks · '+hero.closet.length+' of 6';tone(391,780,.253,.045);
   }
   function stage(){
@@ -62,8 +43,40 @@ function openWardrobe({q,engine,go,getBot,scouts,displayLevel}){
       },'primary');
       return;
     }
+    if(depot){
+      displayLevel();
+      q.crew=candidate;
+      $('objective').textContent=wardrobe.Crew[q.crew][0];
+      const [name,level,cost,,perk]=wardrobe.Crew[q.crew];
+      const owned=journeyAccount.owns('Crew',q.crew),equipped=hero.look.Crew===q.crew;
+      const locked=level>journeyAccount.level,missing=cost-hero.credits;
+      $('mission-detail').textContent=(owned?(equipped?'On your team':'Unlocked'):'Level '+level+'   ·   '+cost+' CR')+'   ·   Drag to rotate';
+      desc.textContent=perk;
+      wardrobe.Crew.forEach(([label,lv,price],i)=>{
+        if(!i)return;
+        const card=button(list,label,()=>{
+          candidate=i;q.yaw=q.tilt=0;stage();refresh();
+        },'look-tile');
+        const pic=crewImage(i);pic.alt='';card.prepend(pic);
+        card.setAttribute('aria-pressed',candidate===i);
+        const note=document.createElement('small');
+        note.textContent=hero.look.Crew===i?'On team':journeyAccount.owns('Crew',i)?'Owned':lv>journeyAccount.level?'Level '+lv:price+' CR';
+        if(!journeyAccount.owns('Crew',i))note.className='price';
+        card.append(note);
+      });
+      button(actions,'Droid Bay',()=>go('droid'));
+      const choose=button(actions,equipped?'Travel solo':owned?'Join team':locked?'Level '+level+' required':missing>0?'Need '+missing+' CR':'Unlock · '+cost+' CR',()=>{
+        if(journeyAccount.equip('Crew',equipped?0:q.crew,true)){
+          stage();tone(392,1175,.434,.069);
+          desc.textContent=equipped?'Your droid will still travel with you.':name+' joined your team!';
+        }
+      },'primary');
+      choose.disabled=!owned&&(locked||missing>0);
+      centerCard();
+      return;
+    }
     stats();
-    const categories=Object.keys(wardrobe);
+    const categories=Object.keys(wardrobe).filter(k=>k!=='Crew');
     for(const key of categories){
       const b=button(tabs,({Face:'Skin',Color:'Hair dye'})[key]||key,()=>{tab=key;candidate=null;stage();refresh()},'closet-tab');
       b.setAttribute('aria-pressed',key===tab);
@@ -73,7 +86,7 @@ function openWardrobe({q,engine,go,getBot,scouts,displayLevel}){
     if(tab==='Saved'){
       for(const [i,row] of hero.closet.entries()){
         const card=button(list,'Look '+(i+1),()=>{
-          hero.look={...row};journeyAccount.save();recalled=i;stage();refresh();
+          hero.look={...row,Crew:hero.look.Crew};journeyAccount.save();recalled=i;stage();refresh();
         },'look-tile');
         card.setAttribute('aria-pressed',i===recalled);
         const stack=document.createElement('i');
@@ -92,11 +105,9 @@ function openWardrobe({q,engine,go,getBot,scouts,displayLevel}){
           stage();refresh();
         },'look-tile');
         card.setAttribute('aria-pressed',selected===i);
-        if(tab==='Crew'&&i)card.prepend(crewImage(i));
-        else if(tab==='Hair'){
+        if(tab==='Hair'){
           const hairstyle=document.createElement('img');hairstyle.alt='';hairstyle.src=asset('art/hair-'+i+'.webp');card.prepend(hairstyle);
-        }else if(tab==='Crew')card.insertAdjacentHTML('afterbegin',icon('crest'));
-        else{
+        }else{
           const fabric=document.createElement('i');fabric.style.backgroundColor=color;card.prepend(fabric);
         }
         const note=document.createElement('small');
@@ -124,6 +135,9 @@ function openWardrobe({q,engine,go,getBot,scouts,displayLevel}){
       button(actions,'Train',()=>go('training'));
       button(actions,'Droid Bay',()=>go('droid'),'primary');
     }
+    centerCard();
+  }
+  function centerCard(){
     const current=list.querySelector('[aria-pressed="true"]');
     list.scrollLeft=current?current.offsetLeft-(list.clientWidth-current.clientWidth)/2:0;
   }
@@ -182,25 +196,20 @@ function runBalance({q,engine,primary,secondary,go,gameLoop,speak,earn}){
   }
 }
 
-// Rotate about the planted hands. The projection follows the boot in the same six-unit space.
-function runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn,targets}){
-  const hologram=crewImage(6);hologram.id='mentor';
-  hologram.alt='A hologram of Yoda balances above your boot';targets.append(hologram);
+// Rotate about the planted hands. The mentor is part of the same rig.
+function runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn}){
   const status=$('mission-detail'),limit=.127,need=4+(journeyAccount.level-1)*.18;
   let elapsed=0,progress=0,speed=0;
   function refresh(){
-    const sin=Math.sin(q.lean),cos=Math.cos(q.lean);
-    hologram.style.left=(3+.405*cos+3.944*sin)/6*100+'%';
-    hologram.style.top=(5.424-3.944*cos+.405*sin)/6*100+'%';
     status.textContent=progress.toFixed(1)+' / '+need.toFixed(1)+' steady seconds';
     engine.cue();
   }
   refresh();
-  speak('Keep Yoda’s hologram steady. Tap left or right to lean back toward the middle.');
+  speak('Balance Yoda on your boot. If the dot drifts right, tap left to bring it back to green.');
   primary('Start lesson',()=>{
     $('commands').replaceChildren();
     const bar=document.createElement('div');bar.id='spirit-level';
-    const dot=document.createElement('i');bar.append(dot);$('commands').append(bar);
+    const dot=document.createElement('i');dot.style.left='50%';bar.append(dot);$('commands').append(bar);
     for(const sign of [-1,1]){
       secondary(sign===-1?'Lean left':'Lean right',()=>{
         q.lean=clamp(q.lean+.073*sign,-.384,.384);
@@ -211,7 +220,7 @@ function runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn,targets
       const step=dt/1000;
       elapsed+=step;
       const wind=elapsed*(1.68+journeyAccount.level*.064);
-      speed+=step*(.62*Math.sin(wind+.69)+.286*Math.cos(wind*1.74)-speed*3.1+q.lean*1.39);
+      speed+=step*((.62+journeyAccount.level*.028)*Math.sin(wind+.69)+.286*Math.cos(wind*1.74)-speed*3.1+q.lean*1.39);
       q.lean=clamp(q.lean+speed*step,-.384,.384);
       const good=Math.abs(q.lean)<limit;
       progress=Math.max(0,progress+step*(good?1:-.22));

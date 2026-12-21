@@ -283,7 +283,8 @@
     else{
       sounds.sample('servo',.23,{body:.67,head:.91,optic:1.58,gear:1.27,finish:.78}[key]);
       sounds.sample('lock',.16,key==='body'?.71:1.38,.37);
-      if(key==='optic'||key==='gear')chirp();
+      if(key==='gear')sounds.sample('talk',.154,1.21);
+      if(key==='optic')chirp();
     }
   }
   for(const k of paints){
@@ -566,7 +567,7 @@
     const route=familyMessage.route(location.hash.slice(1))||(location.protocol==='file:'?'ceremony':'forge');
     if($('dad-dialog').open)$('dad-dialog').close();
     const inBay=['droid','droid-finish','c3po'].includes(route);
-    const traveling=['dad','ceremony','trials','compassion','scouts','balance','handstand','jedi','training','oath','holocron'].includes(route);
+    const traveling=['dad','depot','ceremony','trials','compassion','scouts','balance','handstand','jedi','training','oath','holocron'].includes(route);
     story.stop();
     viewCanvas.tabIndex=0;viewCanvas.removeAttribute('aria-hidden');
     if(route==='c3po'){
@@ -598,6 +599,7 @@
     }
   }
   $('to-bay').onclick=()=>{location.hash=active?'droid':'ceremony'};
+  $('to-depot').onclick=()=>{location.hash='depot'};
   $('to-forge').onclick=()=>{location.hash='forge'};
   $('next-forge').onclick=()=>{
     if(bot.memory?.gem!==undefined&&!forgeTouched)fitCrystal(bot.memory.gem);
