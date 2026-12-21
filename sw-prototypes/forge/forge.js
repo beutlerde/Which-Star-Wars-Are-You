@@ -1,6 +1,9 @@
 function asset(path){return path}
 const $ = id => document.getElementById(id);
 const icons = {
+  undo:'<path d="M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7"/>',
+  redo:'<path d="m15 5 6 6-6 6m6-6H10a7 7 0 0 0-7 7"/>',
+  revert:'<path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.9 8M12 7v5l3 2"/>',
   head:'<rect x="3" y="7" width="18" height="13" rx="4"/><path d="M9 12v3m6-3v3M12 7V4m-11 8v3m22-3v3"/><circle cx="12" cy="3" r="1"/>',
   body:'<path d="M8 5V3h8v2m-9 14v2h10v-2M3 6h18v10l-3 3H6l-3-3z"/><circle cx="12" cy="12" r="3"/>',
   magnify:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/>',

@@ -14,6 +14,12 @@ function openWardrobe({q,engine,go,getBot,scouts,depot,displayLevel}){
   }
   function stats(){
     displayLevel();
+    if(q.intro){
+      $('chapter').textContent='01   /   The ceremony';
+      $('objective').textContent='Create your Jedi';
+      $('mission-detail').textContent='';
+      return;
+    }
     $('chapter').textContent='Level '+journeyAccount.level+'   /   '+hero.credits+' Imperial Credits';
     $('objective').textContent=(getBot().pilot==='Captain'?'My Jedi':getBot().pilot);
     $('mission-detail').textContent=journeyAccount.level===20?'Jedi Master · '+hero.xp+' XP':
@@ -132,8 +138,10 @@ function openWardrobe({q,engine,go,getBot,scouts,depot,displayLevel}){
     }
     if(!confirm){
       button(actions,'Save look',saveLook);
-      button(actions,'Train',()=>go('training'));
-      button(actions,'Droid Bay',()=>go('droid'),'primary');
+      const next=pendingLesson(getBot().memory);
+      if(next)button(actions,'Resume',()=>go(next));
+      else if(!q.intro)button(actions,'Train',()=>go('training'));
+      button(actions,q.intro&&!next?'Choose homeworld':'Homeworld',()=>go('homeworld'),'primary');
     }
     centerCard();
   }
@@ -152,7 +160,7 @@ function openWardrobe({q,engine,go,getBot,scouts,depot,displayLevel}){
   };
   stage();refresh();
 }
-function runBalance({q,engine,primary,secondary,go,gameLoop,speak,earn}){
+function runBalance({q,engine,primary,secondary,go,gameLoop,speak,earn,complete}){
   const rule=trialRules(journeyAccount.level),status=$('mission-detail');
   const radius=q.band=Math.max(.39,.78-.021*(journeyAccount.level-1));
   q.height=-1.77;
@@ -175,7 +183,7 @@ function runBalance({q,engine,primary,secondary,go,gameLoop,speak,earn}){
   lift.onlostpointercapture=lift.onpointercancel=lift.onpointerup=()=>hold(false);
   lift.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();hold(true)}};
   lift.onkeyup=lift.onblur=()=>hold(false);
-  secondary('Handstand',()=>go('handstand'));
+  if(!complete)secondary('Handstand',()=>go('handstand'));
   function tick(ms){
     const dt=ms*.001;elapsed+=dt;
     v+=((held?11:-8)+Math.sin(elapsed*3.7)*rule.extra*.91-v*3.42)*dt;
@@ -188,16 +196,22 @@ function runBalance({q,engine,primary,secondary,go,gameLoop,speak,earn}){
       $('commands').replaceChildren();
       $('objective').textContent='Steady hands';
       status.textContent='Boulder balanced';q.height=0;
-      speak('You kept the boulder steady. The trick was knowing when to let go.');
       earn(25,15+(hero.look.Crew===5?10:0));tone(294,880,.74,.11);
-      primary('Try again',()=>go('balance'));secondary('My Jedi',()=>go('jedi'));
+      if(complete){
+        complete();
+        speak('You held the boulder steady! Now balance Yoda on your boot.');
+        primary('Handstand',()=>go('handstand'));secondary('Try again',()=>go('balance'));
+      }else{
+        speak('You kept the boulder steady. The trick was knowing when to let go.');
+        primary('Try again',()=>go('balance'));secondary('My Jedi',()=>go('jedi'));
+      }
       return false;
     }
   }
 }
 
 // Rotate about the planted hands. The mentor is part of the same rig.
-function runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn}){
+function runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn,complete}){
   const status=$('mission-detail'),limit=.127,need=4+(journeyAccount.level-1)*.18;
   let elapsed=0,progress=0,speed=0;
   function refresh(){
@@ -230,13 +244,20 @@ function runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn}){
       if(progress<need)return;
       q.lean=0;refresh();bar.remove();
       $('objective').textContent='Perfect balance';
-      status.textContent='Lesson complete';
-      speak('You felt the shift and found your center. That takes focus.');
       $('commands').replaceChildren();
       tone(381,804,.612,.07);earn(30,20);
-      primary('Train again',()=>go('handstand'));secondary('Boulder balance',()=>go('balance'));
+      if(complete){
+        complete();
+        status.textContent='All three lessons complete';
+        speak('You found your balance. You’re ready to make your Jedi promise!');
+        primary('Knighting',()=>go('oath'));secondary('Train again',()=>go('handstand'));
+      }else{
+        status.textContent='Lesson complete';
+        speak('You felt the shift and found your center. That takes focus.');
+        primary('Train again',()=>go('handstand'));secondary('Boulder balance',()=>go('balance'));
+      }
       return false;
     });
   });
-  secondary('Boulder balance',()=>go('balance'));
+  if(!complete)secondary('Boulder balance',()=>go('balance'));
 }

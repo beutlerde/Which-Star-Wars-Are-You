@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="forge.css">
 </head>
 <body>
-  <main id="forge">
+  <main id="forge" hidden>
     <section id="studio" aria-label="Lightsaber workbench">
       <div class="room"></div>
       <div id="spill"></div>
@@ -80,6 +80,14 @@
       <div class="landing" aria-hidden="true"></div>
       <div id="mount">
         <canvas id="bot" role="button" aria-label="Your droid. Tap to interact or drag to rotate." tabindex="0"></canvas>
+        <div id="radio-waves" hidden aria-hidden="true">
+          <i></i><i></i><i></i><b></b>
+        </div>
+      </div>
+      <div id="edit-tools" role="group" aria-label="Droid edits" hidden>
+        <button id="undo-bot" title="Undo change" disabled><span data-icon="undo"></span>Undo</button>
+        <button id="redo-bot" title="Redo change" disabled><span data-icon="redo"></span>Redo</button>
+        <button id="revert-bot" title="Revert to original" aria-label="Revert to original" aria-haspopup="dialog"><span data-icon="revert"></span>Revert</button>
       </div>
       <header>
         <h1><span class="bay-mark" data-icon="head"></span>Droid Bay</h1>
@@ -118,7 +126,7 @@
       </div>
       <div class="sequence" id="link-up" hidden>
         <div class="instructions">
-          <div class="eyebrow">The ceremony &nbsp; / &nbsp; 02</div>
+          <div class="eyebrow">The ceremony &nbsp; / &nbsp; 03</div>
           <h2>First spark</h2>
           <div id="traits" role="group" aria-label="Choose a personality">
             <button>Brave</button><button>Curious</button><button>Goofy</button>
@@ -175,6 +183,7 @@
       <div class="eyebrow" id="chapter"></div>
       <h2 id="objective" tabindex="-1"></h2>
       <div id="mission-detail"></div>
+      <div id="identity" hidden></div>
       <div id="earnings" role="status"></div>
       <button class="outline" id="ship-choice" aria-haspopup="dialog" hidden></button>
     </div>
@@ -206,8 +215,8 @@
           <button id="all-worlds" type="button" class="outline"><span data-icon="grid"></span>All 20</button>
         </div>
         <div id="landing">
-          <label for="pilot">Pilot name</label>
-          <input autocomplete="off" maxlength="18" type="text" id="pilot" placeholder="Captain">
+          <label for="pilot">Jedi name</label>
+          <input autocomplete="off" maxlength="18" type="text" id="pilot" placeholder="Captain" enterkeyhint="done">
           <button class="primary" id="land" type="submit">Land<span data-icon="next"></span></button>
         </div>
       </div>
@@ -268,6 +277,16 @@
   <dialog id="directory" aria-labelledby="route-title">
     <div class="dialog-heading"><h2 id="route-title">Chapters</h2><button class="round" id="close-route" aria-label="Close chapters" data-icon="close"></button></div>
     <div id="routes"></div>
+  </dialog>
+  <dialog id="restore-design" aria-labelledby="restore-label">
+    <div class="dialog-heading">
+      <h2 id="restore-label">Revert to original</h2>
+      <button id="cancel-restore" class="round" aria-label="Cancel" data-icon="close"></button>
+    </div>
+    <p>Choose a design to restore. Your droid keeps its name, personality and memories.</p>
+    <button class="outline" id="restore-start"><img alt=""><span>Original design<small></small></span></button>
+    <button class="outline" id="restore-kit"><img alt=""><span>Factory parts &amp; colors<small></small></span></button>
+    <p>You can undo this change.</p>
   </dialog>
   <dialog id="bot-paint" aria-labelledby="paint-title">
     <div class="dialog-heading">

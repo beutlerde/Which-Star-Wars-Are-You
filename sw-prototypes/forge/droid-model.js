@@ -39,6 +39,38 @@ const droidMounts=[[.918,.58,.868],[.891,.58,.878],[.817,.58,.954],[.776,.58,.98
   [.526,.902,1.636],[.601,.49,.887],[.796,.558,1.09],[1.016,.568,.963],[.695,1.108,1.586],[.746,.94,1.579],
   [1.274,.762,1.064],[.689,1.075,1.563],[1.483,.715,1.25]];
 
+// A design snapshot excludes the pilot, droid identity, personality and journey.
+// Capture kit paint flags too, so the *next* chassis swap respects custom colors.
+function droidDesign(bot){
+  const {body,head,optic,gear,finish,voice,shell,stripe,light,shellSet,trimSet}=bot;
+  return {body,head,optic,gear,finish,voice,shell,stripe,light,shellSet,trimSet};
+}
+function factoryDesign(body,light){
+  const [head,optic,gear,finish,shell,stripe]=droidKits[body];
+  return droidDesign({body,head,optic,gear,finish,voice:0,shell,stripe,light});
+}
+function droidEdits(bot){
+  const original=droidDesign(bot),past=[],future=[];
+  const differs=(a,b)=>Object.keys(a).some(k=>a[k]!==b[k]);
+  function record(before,after){
+    if(!differs(before,after))return;
+    past.push(before);
+    if(past.length>80)past.shift();
+    future.length=0;
+  }
+  function move(from,to,current){
+    if(!from.length)return;
+    to.push(droidDesign(current));
+    return from.pop();
+  }
+  return {original,record,differs,
+    undo:current=>move(past,future,current),redo:current=>move(future,past,current),
+    get canUndo(){return past.length>0},get canRedo(){return future.length>0}};
+}
+
+// Local emitter tips shared by the 3D and fallback workbenches.
+const transmitterTips=[[.765,0],[.765,0],[.269,.192],[.22,0],[.52,.21],[.25,0]];
+
 function droidScale(bot){
   const kit=droidKits[bot.body];
   if(bot.head===kit[0])return kit[7];
@@ -1384,6 +1416,11 @@ function createDroidModel(canvas,invalidate){
     }
     positionDroid(pose);
     engine.render(scene,camera);
+    if(pose.transmit){
+      const [y,z]=transmitterTips[design.gear];
+      const tip=new T.Vector3(0,y,z).applyMatrix4(joints.gear.userData.unit.matrixWorld).project(camera);
+      return [(1+tip.x)*w/2,(1-tip.y)*h/2];
+    }
   }
   function positionDroid({t,yaw,pitch,look,sleep,joy,wave,spin,lift,swap,which,energy,assembly=0,fit=1,blink=0,motion=0}){
     white.color.set(0xe9ffff).multiplyScalar(1-.94*sleep);
@@ -1557,7 +1594,12 @@ function createFlatDroid(canvas,sharedSources,invalidate){
     const size=droidScale(design);ctx.scale(size,size);
     piece('head',0,0);
     piece('optic',-.267*optic[0],optic[1]-.07*optic[0]);
-    if(design.gear!==5||![7,11,18,19,20].includes(design.head))piece('gear',.529,optic[2],design.gear===5?.42:1);
+    const factor=design.gear===5?.42:1;
+    if(design.gear!==5||![7,11,18,19,20].includes(design.head))piece('gear',.529,optic[2],factor);
+    if(pose.transmit){
+      const tip=ctx.getTransform().transformPoint({x:.529,y:-optic[2]-transmitterTips[design.gear][0]*factor-(which==='gear'?swap:0)});
+      return [tip.x/ratio,tip.y/ratio];
+    }
   }
   // Compose from the same decoded layers as the flat workbench. Avoid
   // recoloring the original full-resolution layers for every gallery card.

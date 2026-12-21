@@ -995,7 +995,7 @@ header h1{white-space:nowrap}
 }
 @media(max-height:710px){
   #voyage:is([data-scene=jedi],[data-scene=scouts]) #mission{margin-top:6px}
-  #voyage[data-scene=jedi] #objective{display:none}
+  #voyage[data-scene=jedi] #mission:has(#identity[hidden]) #objective{display:none}
   .look-tile img,.look-tile span,.look-tile>svg,.look-tile i{height:35px;width:35px}
   #looks{padding:5px 0}
   #outfit-desc{margin:1px 0 6px}
@@ -1052,3 +1052,91 @@ header h1{white-space:nowrap}
 
 #inspect{position:absolute;top:3%;right:var(--gap);background:#071829c9;z-index:2}
 #inspect[aria-pressed=true]{background:#0a3c4e;color:var(--ice);border-color:currentColor}
+
+/* Keep history controls off the model and reachable with either orientation. */
+#edit-tools{position:absolute;left:var(--gap);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}
+#edit-tools button{background:#061320e6;color:#c6f4ff;border:1px solid #7dc9df55;backdrop-filter:blur(9px);border-radius:11px;flex-direction:column;font-size:14px;gap:2px;width:54px;height:55px}
+#edit-tools button:disabled{opacity:.52;color:#bfd1df}
+#edit-tools button:not(:disabled):hover{border-color:var(--ice)}
+#edit-tools span{display:flex}
+#edit-tools svg{width:19px;height:19px}
+#restore-design{width:min(93vw,426px)}
+#restore-design h2{font-size:clamp(14px,3.7vw,18px)}
+#restore-design .dialog-heading{justify-content:space-between}
+#restore-design p{color:#c2d6e6;line-height:1.35}
+#restore-design p:last-child{margin-bottom:0;text-align:center;color:var(--ice)}
+#restore-design .outline{justify-content:flex-start;width:100%;height:76px;gap:13px;margin:4px 0;text-align:left}
+#restore-design img{width:53px;height:56px;object-fit:contain}
+#restore-design small{display:block;font-size:15px;color:var(--ice)}
+@media(max-width:600px),(max-height:680px){
+  #edit-tools{left:10px;gap:4px}
+  #edit-tools button{height:46px;width:46px;font-size:13px}
+  #edit-tools svg{height:17px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #edit-tools{flex-direction:row}
+}
+@media(max-width:365px) and (max-height:655px){
+  #edit-tools button{height:40px;gap:0}
+}
+/* The projected tip follows the animated socket even while the head turns. */
+#radio-waves{position:absolute;width:0;height:0;pointer-events:none;color:color-mix(in srgb,var(--signal) 38%,#91efff)}
+#radio-waves b,#radio-waves i{display:block;position:absolute;left:0;top:0;transform:translate(-50%,-50%)}
+#radio-waves b{width:9px;height:9px;border-radius:50%;background:white;box-shadow:0 0 6px white,0 0 15px 5px currentColor,0 0 35px 7px var(--signal)}
+#radio-waves i{width:clamp(92px,24vmin,170px);aspect-ratio:1;border-radius:50%;border:3px solid currentColor;border-block-color:transparent;filter:drop-shadow(0 0 5px currentColor);animation:send-wave 1.36s ease-out both}
+#radio-waves i:nth-child(2){animation-delay:.29s}
+#radio-waves i:nth-child(3){animation-delay:.58s}
+#radio-waves b{animation:radio-core 2.16s both}
+#radio-waves:is([data-module="2"],[data-module="5"]) i{border-block-color:currentColor}
+#radio-waves[data-module="3"] i{border:3px dashed currentColor}
+#radio-waves[data-module="4"] i{border-left-color:transparent;border-right-width:5px}
+#radio-waves[data-module="1"] i{border-style:double;border-width:6px}
+@keyframes send-wave{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.12)}
+  18%{opacity:1}
+  52%{opacity:.92}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}
+}
+@keyframes radio-core{0%,100%{opacity:0}15%,39%,61%{opacity:1}28%,49%{opacity:.57}}
+@media(prefers-reduced-motion:reduce){
+  #radio-waves i,#radio-waves b{animation:none}
+  #radio-waves i{width:31px}
+  #radio-waves i:nth-child(2){width:56px}
+  #radio-waves i:nth-child(3){width:83px}
+}
+
+/* The name travels with the player from the wardrobe to the galaxy. */
+#identity{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px auto 0;pointer-events:auto;width:fit-content;max-width:100%;color:var(--ice);font-size:17px;letter-spacing:.04em}
+#identity input{width:178px;min-width:0;border:1px solid #74d4ef87;background:#030e18c9;padding:7px 12px;font-size:17px;border-radius:7px;letter-spacing:.04em;color:white}
+#identity input::placeholder{color:#a8bdca}
+#voyage[data-scene=jedi] #mission{margin-top:clamp(6px,1.5vh,20px)}
+@media(max-width:400px){
+  #wear-actions button{padding-inline:4px;font-size:14px}
+  #wear-actions .primary{font-size:12px}
+}
+@media(max-height:710px){
+  #identity{margin-top:5px;font-size:15px}
+  #identity input{padding:5px 10px}
+}
+@media(max-width:365px){
+  #voyage[data-scene=jedi] #wear-actions .primary{font-size:11px;letter-spacing:.02em}
+}
+@media(max-height:610px) and (orientation:portrait){
+  #voyage[data-scene=jedi]{min-height:540px}
+}
+@media(max-height:560px) and (orientation:landscape) and (min-width:560px){
+  #voyage[data-scene=jedi]{
+    display:grid;grid-template-columns:44% minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);
+    align-items:stretch;min-height:320px;
+  }
+  #voyage[data-scene=jedi] header{grid-column:1/-1;padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
+  #voyage[data-scene=jedi] #mission{position:static;width:100%;margin:3px 0 0;grid-area:2/1}
+  #voyage[data-scene=jedi] #space-stage{grid-area:3/1}
+  #voyage[data-scene=jedi] #outfitter{grid-area:2/2/4/3;align-self:center;border-radius:14px;width:100%;padding:10px max(10px,env(safe-area-inset-right)) 10px 10px}
+  #voyage[data-scene=jedi] #outfit-tools button{padding-inline:6px;font-size:14px;height:35px}
+  #voyage[data-scene=jedi] #inspect{right:3%}
+  #voyage[data-scene=jedi] #wear-actions .primary{font-size:clamp(10px,1.56vw,13px);letter-spacing:.03em}
+  #voyage[data-scene=jedi] #wear-actions button{padding-inline:4px}
+  #identity input{max-width:23vw}
+  #identity{gap:7px}
+}

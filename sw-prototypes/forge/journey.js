@@ -54,11 +54,16 @@ function welcome(bot){
 function createJourney({getBot,land,pair,react,fitCrystal}){
   const worlds=journeyWorlds,voyage=$('voyage'),field=$('space-stage'),targets=$('targets');
   const routes=[
-    ['ceremony','Homeworld','globe'],['jedi','My Jedi','crest'],['droid','Droid Bay','head'],['depot','Droid Depot · Companions','collection'],['trials','Kyber trials','crystal'],
+    ['ceremony','Create my Jedi','crest'],['homeworld','Homeworld','globe'],['droid','Droid Bay','head'],['depot','Droid Depot · Companions','collection'],['trials','Kyber trials','crystal'],
     ['scouts','Choose a cave scout','head'],['forge','Saber Forge','crest'],['training','Saber training','bolt'],['balance','Boulder balance','orbit'],['handstand','Handstand','head'],['oath','Knighting','gear'],['holocron','My holocron','finish']
   ];
   const waiters=new Set();
-  let ship=0;
+  let ship=0,namedBot;
+  // Keep one editable name from the wardrobe all the way to landing.
+  const pilotField=$('pilot'),pilotLabel=pilotField.labels[0];
+  pilotField.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&scene==='jedi'){e.preventDefault();pilotField.blur()}
+  });
   try{const choice=Number(localStorage.getItem('sw_ship'));if(flightDeck[choice])ship=choice}catch{}
   let engine,q,scene='',drag,hint,flightFrame,session,playFrame;
   function later(fn,delay){
@@ -114,6 +119,10 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
   function sceneStart(name,chapter,title,detail=''){
     cleanup();scene=name;voyage.hidden=false;
     voyage.dataset.scene=name;displayLevel();$('earnings').textContent='';
+    const intro=name==='jedi'&&q.intro;
+    $('identity').hidden=!intro;
+    if(intro)$('identity').append(pilotLabel,pilotField);
+    else if(pilotField.parentNode!==$('landing'))$('landing').prepend(pilotLabel,pilotField);
     $('outfitter').hidden=!['jedi','scouts','depot'].includes(name);
     $('outfit-tools').hidden=name!=='jedi';
     $('inspect').hidden=!['jedi','depot'].includes(name);
@@ -176,7 +185,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
         go(key);
       },'outline','next');
       row.insertAdjacentHTML('afterbegin',icon(glyph));
-      if(key===location.hash.slice(1)||(!location.hash&&key==='forge'))row.setAttribute('aria-current','page');
+      if(key===(!location.hash||location.hash==='#jedi'?'ceremony':location.hash.slice(1)))row.setAttribute('aria-current','page');
       if(key==='trials'&&bot.memory?.level)row.title='Trials complete '+Math.min(bot.memory.level,3)+' of 3';
     });
     const dad=button(list,'A note from Dad',()=>{$('directory').close();familyMessage.open()},'outline','next');
@@ -206,7 +215,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     q.world=(index+worlds.length)%worlds.length;
     const [name,id,color,climate,landmark]=worlds[q.world];
     q.tilt=q.yaw=0;
-    if(scene!=='sky')sceneStart('sky','01   /   The awakening','Choose your homeworld');
+    if(scene!=='sky')sceneStart('sky','02   /   The awakening','Choose your homeworld');
     else engine.show('sky',q);
     if(!quiet)tone(280,crystals[id][1]*6,.44,.065);
     voyage.style.setProperty('--sky',color);
@@ -287,7 +296,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     $('speaker').textContent='Incoming transmission';$('words').textContent=intro;
     primary('Build my droid',()=>go('droid'));
     secondary('My Jedi',()=>go('jedi'));
-    secondary('Change world',()=>open('ceremony'));
+    secondary('Change world',()=>open('homeworld'));
     melody([1,1.5,2,2.5+q.world%3*.25,3],crystals[id][1]*1.65,227);
   }
   // Pause the active challenge when the document or a native dialog hides it.
@@ -613,7 +622,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
   function training(){
     const bot=getBot(),tier=Math.max(0,Math.min(maxTrainingTier,Number(bot.memory?.rank)||0));
     q.hit=0;q.strike=0;q.remote=[-1.46,1.1];q.charge=0;q.decoy=false;
-    sceneStart('training','Saber training   /   Rank '+(tier+1),'Deflect the lights');
+    sceneStart('training','Jedi training   /   01 of 03','Deflect the lights');
     field.insertBefore(viewCanvas,targets);viewCanvas.tabIndex=-1;viewCanvas.setAttribute('aria-hidden','true');
     viewCanvas.style.setProperty('--angle','-57deg');renderBlade();
     save({saber:{...build}});
@@ -628,7 +637,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     };
     const record=Number(bot.memory?.highScore)||0;
     function hud(){
-      status.textContent='Wave '+(wave+1)+' / 3   ·   '+hits+' / '+rules().blocks+' blocks   ·   '+score+' pts';
+      status.textContent='Rank '+(tier+1)+'  ·  Wave '+(wave+1)+'/3  ·  '+hits+'/'+rules().blocks+' blocks  ·  '+score+' pts';
       const row=meter('shields');
       row.setAttribute('aria-label',lives+' shields left');
       for(let j=0;j<shields;j++){
@@ -749,11 +758,11 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
         speak(wave===1?'Here come blue decoys. Let them pass. Only tap red.':'More blue decoys ahead. Watch for faster turns and shorter blocks!');
         primary('Start wave '+(wave+1),start);slowControl();
       }else{
-        $('objective').textContent='Training complete';
-        save({trained:true,rank:Math.min(maxTrainingTier,tier+1),highScore:Math.max(score,record)});
+        $('objective').textContent='Saber lesson clear';
+        save({lesson:'balance',rank:Math.min(maxTrainingTier,tier+1),highScore:Math.max(score,record)});
         status.textContent=score+' points   ·   Best streak '+best+'   ·   Record '+Math.max(record,score);
-        speak('You’re ready, '+bot.pilot+'. Your final promise is waiting in the holocron.');
-        primary('Knighting',()=>go('oath'));secondary(tier===maxTrainingTier?'Replay rank 20':'Rank '+(tier+2),training);
+        speak('Great blocks, '+bot.pilot+'! Now use the Force to hold a boulder steady.');
+        primary('Boulder balance',()=>go('balance'));secondary(tier===maxTrainingTier?'Replay rank 20':'Rank '+(tier+2),training);
       }
     }
     function promptRetry(){
@@ -764,7 +773,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       speak('Block red before its ring fills. Let blue pass. Lose all shields and retry the wave. Slow mode gives you more time.');
     };
     hud();speak('Three waves. Tap red before the ring fills. Let blue pass. Best score '+record+'.');
-    primary('Start wave 1',start);slowControl();secondary('Balance',()=>go('balance'));
+    primary('Start wave 1',start);slowControl();
   }
   function oath(){
     const bot=getBot();
@@ -773,7 +782,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       (familyMessage.waiting()?' A message from Dad is waiting!':' I’ll stand with you.'));
     function swear(){
       const note=familyMessage.consume()||bot.memory?.note||'';
-      save({knighted:true,note});
+      save({knighted:true,note,lesson:null});
       tone(131,523,1.25,.085,'triangle');react('wave',false);
       go('holocron');
     }
@@ -795,6 +804,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       primary('Save keepsake',()=>keepsake(bot,home,name),'save');
       if(navigator.share&&navigator.canShare)secondary('Share keepsake',()=>keepsake(bot,home,name,true));
     }else primary('Continue',()=>{
+      if(pendingLesson(memory))return go(pendingLesson(memory));
       if(memory.trained)return go('oath');
       if(memory.level!==4)return go('trials');
       fitCrystal(memory.gem);go('forge');
@@ -850,19 +860,27 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
   function open(hash){
     const bot=getBot(),memory=bot.memory||{};
     q={ship,world:bot.world,crystal:memory.saber?.crystal??memory.gem??worlds[bot.world][1],yaw:0,tilt:0,flight:0,bits:[0,0,0],rings:[3,1,2],hit:0};
-    if(hash==='ceremony'){
-      $('pilot').value=bot.pilot==='Captain'?'':bot.pilot;
+    if(namedBot!==bot){
+      pilotField.value=bot.pilot==='Captain'?'':bot.pilot;
+      namedBot=bot;
+    }
+    q.intro=hash==='ceremony';
+    if(q.intro)hash='jedi';
+    const lesson=pendingLesson(memory);
+    if(hash==='homeworld'){
       choose(bot.world,true);
     }else if(hash==='trials')trials();
     else if(hash==='handstand'){
       q.handstand=true;q.lean=0;
-      sceneStart('handstand','Jedi training   /   Focus','Hold the handstand');
-      runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn,targets});
+      sceneStart('handstand','Jedi training   /   03 of 03','Hold the handstand');
+      const complete=lesson==='handstand'||lesson==='oath'?()=>save({trained:true,lesson:'oath'}):null;
+      runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn,complete});
     }
     else if(hash==='balance'){
       q.band=Math.max(.39,.78-.021*(journeyAccount.level-1));q.height=-1.77;
-      sceneStart('balance','Jedi training   /   Control','Boulder balance');
-      runBalance({q,engine,primary,secondary,go,gameLoop,speak,earn});
+      sceneStart('balance','Jedi training   /   02 of 03','Boulder balance');
+      const complete=lesson==='balance'||lesson==='handstand'?()=>save({lesson:'handstand'}):null;
+      runBalance({q,engine,primary,secondary,go,gameLoop,speak,earn,complete});
     }else if(['jedi','scouts','depot'].includes(hash)){
       q.scout=hero.scout;q.crew=hero.look.Crew||1;
       sceneStart(hash,hash==='depot'?'Droid Depot   /   Companions':hash==='jedi'?'Jedi wardrobe':'Compassion   /   Cast','');

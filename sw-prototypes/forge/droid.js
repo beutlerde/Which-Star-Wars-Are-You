@@ -67,7 +67,62 @@
   let mode='forge',category='body',machine,worldChosen=false,forgeTouched=false;
   let action='',started=0,partChange=-Infinity,partKey='',wakeTime=-Infinity;
   let yaw=-.29,pitch=0,look=.22,zoom=1,request=0,nextFrame=0,drag;
-  let timer,bubbleTimer;
+  let timer,bubbleTimer,edits,paintBefore,radioTimer;
+  const radio=$('radio-waves');
+  function stopSignal(){
+    clearTimeout(radioTimer);radio.hidden=true;
+  }
+  function transmit(){
+    stopSignal();
+    if(zoom>1)magnify(1); // Keep the antenna in frame after a close-up.
+    radio.dataset.module=bot.gear;
+    radio.hidden=false;
+    // Replay even if the child taps the same antenna twice.
+    for(const animation of radio.getAnimations({subtree:true})){animation.cancel();animation.play()}
+    radioTimer=setTimeout(stopSignal,reduced.matches?1280:2300);
+    cue();
+  }
+  function stock(){return factoryDesign(bot.body,palette[worlds[bot.world][1]])}
+  function syncEdits(){
+    $('undo-bot').disabled=!edits.canUndo;
+    $('redo-bot').disabled=!edits.canRedo;
+    $('revert-bot').disabled=!edits.differs(edits.original,bot)&&!edits.differs(stock(),bot);
+  }
+  function restore(design){
+    if(!design)return;
+    const kitChanged=bot.body!==design.body;
+    if(kitChanged&&!bot.id&&bot.name===parts.body[bot.body])bot.name=parts.body[design.body];
+    Object.assign(bot,design);
+    stopSignal();partKey='';partChange=-Infinity;
+    if(kitChanged)resetPose();
+    refresh();showParts(category);syncEdits();
+  }
+  $('undo-bot').onclick=()=>restore(edits.undo(bot));
+  $('redo-bot').onclick=()=>restore(edits.redo(bot));
+  const restoreDialog=$('restore-design');
+  $('cancel-restore').onclick=()=>restoreDialog.close();
+  $('revert-bot').onclick=()=>{
+    const kit=stock();
+    for(const [id,design] of [['restore-start',edits.original],['restore-kit',kit]]){
+      const row=$(id);
+      row.hidden=id==='restore-kit'&&!edits.differs(kit,edits.original);
+      row.disabled=!edits.differs(design,bot);
+      row.querySelector('img').src=source('body',design.body);
+      row.querySelector('small').textContent=parts.body[design.body]+' · '+(row.disabled?'Already fitted':parts.voice[design.voice]);
+      row.onclick=()=>{
+        restoreDialog.close();
+        edits.record(droidDesign(bot),design);restore(design);
+        notify('Design restored · Undo to go back');
+      };
+    }
+    restoreDialog.showModal();
+  };
+  document.addEventListener('keydown',e=>{
+    if(mode!=='builder'||document.querySelector('dialog[open]')||!(e.ctrlKey||e.metaKey)||e.altKey)return;
+    const key=e.key.toLowerCase();
+    if(key!=='z'&&key!=='y')return;
+    e.preventDefault();$(key==='y'||e.shiftKey?'redo-bot':'undo-bot').click();
+  });
   function chirp(i=bot.voice){
     if(!muted)sounds.call(i,notes[i]);
   }
@@ -115,9 +170,12 @@
     const blink=partKey==='optic'?Math.max(0,Math.sin((fit-.18)*Math.PI*4))**6:0;
     const test=partKey==='voice'?motion*Math.sin(fit*24):0;
     if(mode==='builder'&&category==='finish'&&pendingFinishes.length&&!sheet)paintPreviews();
-    machine.render({w:canvas.clientWidth,h:canvas.clientHeight,t:still?0:now*.001,yaw:mini?.31:yaw+rise*1.103+scan*.077+(partKey==='finish'?2*Math.PI*fit:0),
+    const point=machine.render({transmit:!radio.hidden,w:canvas.clientWidth,h:canvas.clientHeight,t:still?0:now*.001,yaw:mini?.31:yaw+rise*1.103+scan*.077+(partKey==='finish'?2*Math.PI*fit:0),
       zoom:mini?1:zoom-.14*rise+.66*closeUp+(focus?.29:-.05)*motion,pitch:mini?0:pitch,look:mini?.63:look+1.56*scan+test+motion*(focus?1.7:0),sleep:Math.max(sleep,blink),assembly:rise,joy:still?Number(action!==''&&u<1):happy,
       wave:still?0:happy,spin,lift,swap,fit,blink,motion,which:partKey,mini,energy:mode==='forge'&&power?palette[build.crystal]:null});
+    if(point){
+      radio.style.left=point[0]+'px';radio.style.top=point[1]+'px';
+    }
     clearTimeout(nextFrame);
     if(!still||action&&u<1||boot)nextFrame=setTimeout(cue,mini&&u===1?100:32);
   }
@@ -262,7 +320,8 @@
     if(direction>0)showParts(category,start===limit?0:Math.min(limit,start+stride));
     else showParts(category,start?Math.max(0,start-stride):limit);
   }
-  function fitPart(key,i){
+  function fitPart(key,i,before=droidDesign(bot)){
+    stopSignal();
     if(key==='body'&&(!bot.id&&[parts.body[bot.body],'Pip'].includes(bot.name)))bot.name=parts.body[i];
     bot[key]=i;
     if(key==='body'){
@@ -276,7 +335,9 @@
       Object.assign(bot,finishPalette(i));
       bot.trimSet=bot.shellSet=true;
     }
+    edits.record(before,bot);syncEdits();
     partKey=key;partChange=performance.now();
+    if(key==='gear')transmit();
     refresh();syncParts();
     if(key==='body'&&i===6)react('wave',false);
     if(key==='voice')react();
@@ -299,7 +360,11 @@
     };
     label.append(field);$('bot-channels').append(label);
   }
-  $('bot-colors').onclick=()=>$('bot-paint').showModal();
+  // Sliders can emit hundreds of input events. Treat the whole palette visit as one edit.
+  $('bot-colors').onclick=()=>{paintBefore=droidDesign(bot);$('bot-paint').showModal()};
+  $('bot-paint').onclose=()=>{
+    if(paintBefore){edits.record(paintBefore,bot);paintBefore=null;syncEdits()}
+  };
   $('paint-close').onclick=$('paint-apply').onclick=()=>$('bot-paint').close();
   function option(key,i,expanded=false){
     const btn=document.createElement('button');
@@ -345,6 +410,7 @@
   function showParts(key,start){
     const list=choices(key),limit=list.length-6;
     if(start===undefined)start=Math.min(Math.floor(list.indexOf(bot[key])/6)*6,limit);
+    if(key!=='gear')stopSignal();
     category=key;
     for(const el of $('bot-tabs').children){
       const current=el.dataset.key===key;
@@ -362,7 +428,7 @@
       all.onclick=allParts;
     }else{
       const hint=document.createElement('span');
-      hint.textContent=key==='voice'?'Tap to try a voice':'Tap a part or drag it onto your droid';
+      hint.textContent=key==='voice'?'Tap to try a voice':key==='gear'?'Tap to send a signal':'Tap a part or drag it onto your droid';
       info.append(hint);
     }
     tray.replaceChildren(...list.slice(start,start+6).map(i=>option(key,i)));
@@ -373,17 +439,18 @@
     const el=document.createElement('button');
     el.id='bot-tab-'+key;el.dataset.key=key;el.setAttribute('role','tab');el.setAttribute('aria-controls','bot-options');
     el.innerHTML=icon(key)+labels[i];
-    el.onclick=()=>showParts(key);
+    el.onclick=()=>{showParts(key);if(key==='gear')transmit()};
     el.onkeydown=e=>{
       if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
       const next=keys[(i+(e.key==='ArrowLeft'?-1:1)+keys.length)%keys.length];
-      showParts(next);$('bot-tab-'+next).focus();
+      const tab=$('bot-tab-'+next);tab.click();tab.focus();
     };
     $('bot-tabs').append(el);
   });
   $('mix-bot').onclick=()=>{
+    const before=droidDesign(bot);
     for(const k of [...modules,'voice'])bot[k]=Math.floor(Math.random()*parts[k].length);
-    fitPart('finish',Math.floor(Math.random()*finishes.length));showParts(category);resetPose();react('spin');
+    fitPart('finish',Math.floor(Math.random()*finishes.length),before);showParts(category);resetPose();react('spin');
   };
 
   function setTrait(value){
@@ -405,7 +472,9 @@
     $('ignition').hidden=next!=='waking';
     hangar.dataset.mode=next;
     hangar.dataset.phase='';
-    $('bot-tools').hidden=next!=='builder';
+    stopSignal();
+    $('edit-tools').hidden=$('bot-tools').hidden=next!=='builder';
+    if(next==='builder'){edits ||= droidEdits(bot);syncEdits()}
     $('signal').textContent='';
     hangar.classList.toggle('charging',next==='waking');
     resetPose();
@@ -427,7 +496,7 @@
     }
     refresh();
   }
-  $('back-worlds').onclick=()=>{location.hash='ceremony'};
+  $('back-worlds').onclick=()=>{location.hash='homeworld'};
   $('to-cave').onclick=()=>{location.hash='trials'};
   $('wake').onclick=()=>{step('link-up');tone(440,110,.37,.057)};
   $('rename').onclick=()=>{
@@ -496,7 +565,7 @@
   $('fleet-close').onclick=()=>$('hangar-list').close();
   $('another').onclick=()=>{
     $('hangar-list').close();
-    bot=fresh();category='body';
+    bot=fresh();edits=null;category='body';
     location.hash='ceremony';
   };
   function listFleet(){
@@ -510,13 +579,13 @@
       label.textContent=row.name;meta.textContent=row.pilot+' · '+worlds[row.world][0]+' · '+parts.voice[row.voice];
       label.append(meta);load.append(img,label);
       load.onclick=()=>{
-        $('hangar-list').close();bot={...row};pair();worldChosen=true;step('bond');
+        $('hangar-list').close();bot={...row};edits=null;pair();worldChosen=true;step('bond');
       };
       del.className='outline';del.innerHTML=icon('trash');del.setAttribute('aria-label','Remove '+row.name);
       del.onclick=()=>{
         if(!del.dataset.confirm){del.textContent='Remove?';del.dataset.confirm=1;return}
         fleet=fleet.filter(d=>d.id!==row.id);saveFleet();active=fleet[0];
-        if(row.id===bot.id){bot={...active||fresh()};step(active?'bond':'builder')}
+        if(row.id===bot.id){bot={...active||fresh()};edits=null;step(active?'bond':'builder')}
         listFleet();
       };
       line.append(load,del);list.append(line);
@@ -556,23 +625,26 @@
     land(world,pilot){
       if(bot.id&&(world!==bot.world||pilot!==bot.pilot)){
         // Start a separate journey and preserve the current design.
-        bot={...bot,id:'',memory:undefined};
+        bot={...bot,id:'',memory:undefined};edits=null;
       }
-      Object.assign(bot,{world,pilot,light:palette[worlds[world][1]]});
+      if(bot.world!==world){bot.light=palette[worlds[world][1]];edits=null}
+      Object.assign(bot,{world,pilot});
       worldChosen=true;
     }
   });
-  $('practice').onclick=()=>{location.hash='training'};
+  $('practice').onclick=()=>{location.hash=pendingLesson(bot.memory)||'training'};
   function room(){
-    const route=familyMessage.route(location.hash.slice(1))||(location.protocol==='file:'?'ceremony':'forge');
+    const route=familyMessage.route(location.hash.slice(1))||'ceremony';
+    stopSignal();
+    for(const dlg of [restoreDialog,$('bot-paint'),$('hangar-list')])if(dlg.open)dlg.close();
     if($('dad-dialog').open)$('dad-dialog').close();
     const inBay=['droid','droid-finish','c3po'].includes(route);
-    const traveling=['dad','depot','ceremony','trials','compassion','scouts','balance','handstand','jedi','training','oath','holocron'].includes(route);
+    const traveling=['dad','depot','ceremony','homeworld','trials','compassion','scouts','balance','handstand','jedi','training','oath','holocron'].includes(route);
     story.stop();
     viewCanvas.tabIndex=0;viewCanvas.removeAttribute('aria-hidden');
     if(route==='c3po'){
       const [head,optic,gear,finish,shell,stripe]=droidKits[6];
-      bot={...fresh(),body:6,head,optic,gear,finish,shell,stripe,name:'C-3PO'};
+      edits=null;bot={...fresh(),body:6,head,optic,gear,finish,shell,stripe,name:'C-3PO'};
     }
     $('forge').hidden=inBay||traveling;$('bay').hidden=!inBay;
     setHum();clearTimeout(timer);resetPose();say('');
@@ -582,7 +654,7 @@
       if(route==='training'&&!forgeTouched&&bot.memory?.saber)select({...bot.memory.saber},'all');
       story.open(route==='dad'?'ceremony':route);
       if(route==='dad')familyMessage.open();
-      else if(route!=='ceremony')refresh();
+      else if(!['ceremony','homeworld','jedi','depot','scouts'].includes(route))refresh();
     }else if(inBay){
       $('mount').append(canvas);canvas.tabIndex=0;canvas.removeAttribute('aria-hidden');
       category=route==='droid-finish'?'finish':'body';
@@ -591,7 +663,7 @@
     }else{
       mode='forge';buddy.hidden=!active;$('practice').hidden=!active||!power;
       if(active){
-        bot={...active};buddy.append(canvas);canvas.tabIndex=-1;canvas.setAttribute('aria-hidden',true);
+        buddy.append(canvas);canvas.tabIndex=-1;canvas.setAttribute('aria-hidden',true);
         buddy.setAttribute('aria-label','Talk to '+active.name);refresh();
         if(active.memory?.level===4&&!power)say('Build your saber, then ignite it to train!');
       }

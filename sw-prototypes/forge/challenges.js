@@ -76,3 +76,8 @@ function readDadCode(code){
   if(!/^\d{4}$/.test(code)||dadCode(...Array.from(code,Number))!==code)return '';
   return dadPhrases.map((choices,i)=>choices[code[i]]).join(' ');
 }
+
+// Only resume a checkpoint earned in the guided training sequence.
+function pendingLesson(memory){
+  return ['balance','handstand','oath'].includes(memory?.lesson)?memory.lesson:null;
+}

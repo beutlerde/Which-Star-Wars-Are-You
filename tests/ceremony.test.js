@@ -7,9 +7,9 @@ const vm = require('node:vm');
 const root = resolve(__dirname, '../sw-prototypes/forge');
 const code = ['catalog.js', 'rewards.js', 'journey.js', 'challenges.js', 'ships.js', 'droid-model.js'].map(file => readFileSync(resolve(root, file), 'utf8')).join('\n');
 const { journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
-  forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts } = vm.runInNewContext(
+  droidDesign, droidEdits, factoryDesign, pendingLesson, forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts } = vm.runInNewContext(
   code + `\n({ journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
-  forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts })`,
+  droidDesign, droidEdits, factoryDesign, pendingLesson, forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts })`,
   { asset: path => path }
 );
 
@@ -237,4 +237,53 @@ test('all phone notes fit the keepsake, including leading zeroes and typo detect
   }
   assert.equal(notes.size, 1000);
   for (const invalid of ['012', 'a234', '12345']) assert.equal(readDadCode(invalid), '');
+});
+
+test('a full kit swap or restore is one undo step and keeps the pilot and memories', () => {
+  const bot = { ...factoryDesign(0, '#008aff'), shell: '#ba7734', shellSet: true,
+    name: 'Buddy', pilot: 'Scout', trait: 'Brave', memory: { level: 4 } };
+  const history = droidEdits(bot);
+  const apply = design => {
+    const before = droidDesign(bot);
+    Object.assign(bot, design);
+    history.record(before, bot);
+  };
+  const kit = factoryDesign(6, '#11eebb');
+  apply(kit);
+  apply(kit);
+  bot.memory.lesson = 'handstand';
+  Object.assign(bot, history.undo(bot));
+  assert.equal(history.canUndo, false);
+  assert.equal(bot.shell, '#ba7734');
+  assert.equal(bot.shellSet, true);
+  assert.equal(bot.body, 0);
+  assert.equal(history.canRedo, true);
+  Object.assign(bot, history.redo(bot));
+  assert.deepEqual(droidDesign(bot), kit);
+  apply(history.original);
+  Object.assign(bot, history.undo(bot));
+  assert.deepEqual(droidDesign(bot), kit);
+  apply({ voice: 4 });
+  assert.equal(history.canRedo, false);
+  assert.equal(history.redo(bot), undefined);
+  assert.deepEqual([bot.name, bot.pilot, bot.trait, bot.memory.lesson], ['Buddy', 'Scout', 'Brave', 'handstand']);
+  for (const key of ['id', 'name', 'pilot', 'world', 'memory', 'trait']) assert.ok(!(key in history.original));
+});
+
+test('all 31 factory restores use their own chassis parts, colors and a fresh paint state', () => {
+  droidKits.forEach((kit, body) => {
+    const stock = factoryDesign(body, '#42aaff');
+    assert.equal(stock.body, body);
+    assert.deepEqual([stock.head, stock.optic, stock.gear, stock.finish, stock.shell, stock.stripe], Array.from(kit.slice(0, 6)));
+    assert.equal(stock.light, '#42aaff');
+    assert.equal(stock.voice, 0);
+    assert.ok(!stock.shellSet && !stock.trimSet);
+  });
+});
+
+test('training only resumes at a known lesson and accepts older saved adventures', () => {
+  for (const lesson of ['balance', 'handstand', 'oath']) assert.equal(pendingLesson({ lesson }), lesson);
+  for (const save of [undefined, { trained: true }, { lesson: 'dad' }, { lesson: null }, { lesson: ['oath'] }]) {
+    assert.equal(pendingLesson(save), null);
+  }
 });
