@@ -948,3 +948,73 @@ header h1{white-space:nowrap}
 #voyage[data-scene=holocron] #words{white-space:pre-line}
 #voyage[data-scene=training] #commands .outline{padding-inline:12px}
 @media(max-width:440px){#dad-dialog{padding:17px}#dad-dialog h2{font-size:14px}#dad-form>.outline{font-size:16px}}
+
+/* Jedi progression and wardrobe */
+#level-chip{font-size:16px;letter-spacing:.04em;color:#ffdb98;border-color:#d9b47f77;min-height:39px;padding:0 12px}
+#earnings{color:#ffdf94;font-size:17px;margin-top:6px}
+#earnings:empty{display:none}
+#directory{max-height:91dvh;overflow:auto}
+#voyage:is([data-scene=jedi],[data-scene=balance]):before{background-image:url(art/temple.webp);background-size:cover}
+#voyage:is([data-scene=scouts],[data-scene=jedi]) #space-stage{cursor:grab}
+#ally{position:absolute;left:6%;bottom:5%;width:clamp(55px,12vw,106px);pointer-events:none;filter:drop-shadow(0 0 12px #79dbff5c)}
+#voyage[data-scene=jedi] #ally{width:clamp(100px,25vw,215px);left:calc(50% - min(46vw,430px));bottom:13%}
+#ally img,#ally span,#ally svg,.look-tile span svg{display:block;width:100%;height:auto}
+#outfit-tools{position:absolute;bottom:3%;left:4%;right:4%;display:flex;justify-content:space-between;pointer-events:none}
+#outfit-tools button{pointer-events:auto;padding:7px 12px;background:#061321e0;color:var(--ice);font-size:16px}
+#outfitter{position:relative;width:min(960px,98%);background:linear-gradient(135deg,#0e1e2ef5,#071018);padding:14px 18px max(15px,env(safe-area-inset-bottom));border:1px solid #4b697e;border-radius:17px 17px 0 0}
+#closet-tabs,#wear-actions{display:flex;gap:8px}
+#closet-tabs:empty{display:none}
+.closet-tab{flex:1;color:#b1c2d7;border-bottom:2px solid transparent;font-size:18px;padding:4px 0 10px}
+.closet-tab[aria-pressed=true]{color:var(--ice);border-color:var(--ice)}
+#looks{display:flex;gap:8px;position:relative;overflow-x:auto;padding:8px 0;scrollbar-width:thin;scrollbar-color:#365378 transparent}
+.look-tile{min-width:110px;flex:1 0 0;flex-direction:column;gap:4px;font-size:16px;background:linear-gradient(147deg,#233247,#0c131e);border:1px solid #354457;border-radius:9px;padding:8px 3px}
+.look-tile i{display:block;width:48px;height:44px;border-radius:42% 45% 36% 51%;background-image:linear-gradient(135deg,#fff5,transparent 47%,#0006 95%);border:1px solid #fff6}
+.look-tile img,.look-tile span,.look-tile>svg{width:52px;height:52px;object-fit:contain}
+.look-tile small{font-size:14px;color:#a8bccc}
+.look-tile .price{color:#ffce86}
+.look-tile[aria-pressed=true]{color:var(--ice);background:#142e40;border-color:var(--ice);box-shadow:inset 0 0 16px #68c6ed16}
+#outfit-desc{text-align:center;color:#d7e3f4;line-height:1.1;font-size:16px;margin:2px 0 11px}
+#wear-actions button{min-width:0;min-height:46px;flex:1;font-size:16px}
+#wear-actions .primary{flex:1.4;font-size:13px;padding:0 5px}
+#voyage[data-scene=scouts] .look-tile img{width:100%;height:clamp(60px,10vh,124px)}
+#voyage[data-scene=scouts] .look-tile{min-width:0}
+#voyage[data-scene=balance] #commands .primary{touch-action:none;-webkit-touch-callout:none}
+@media(max-width:760px){
+  #voyage #chapters{font-size:0;width:37px;gap:0;padding:0}
+  #level-chip{font-size:14px;padding:0 7px;min-height:35px}
+  #voyage h1{font-size:clamp(11px,3vw,17px)}
+  #outfitter{width:100%;border-radius:0;padding:7px 11px max(11px,env(safe-area-inset-bottom))}
+  #closet-tabs{gap:1px}
+  .closet-tab{font-size:16px;padding:6px 0}
+  .look-tile{min-width:96px;font-size:15px}
+  #looks{gap:6px}
+  #outfit-tools button{font-size:14px;min-height:34px;padding:4px 8px}
+  #outfit-tools{left:2.7%;right:2.7%}
+  #voyage[data-scene=arrival] #commands button{min-width:0;flex:auto;padding:0 8px}
+  #voyage[data-scene=arrival] #commands .primary{width:100%}
+  #commands .outline{min-width:0}
+}
+@media(max-height:710px){
+  #voyage:is([data-scene=jedi],[data-scene=scouts]) #mission{margin-top:6px}
+  #voyage[data-scene=jedi] #objective{display:none}
+  .look-tile img,.look-tile span,.look-tile>svg,.look-tile i{height:35px;width:35px}
+  #looks{padding:5px 0}
+  #outfit-desc{margin:1px 0 6px}
+}
+#mission-detail #altitude{position:absolute;width:1px;height:1px;clip-path:inset(100%)}
+.force-friend{mask-image:radial-gradient(ellipse 53% 51%,black 74%,transparent 99%)}
+#voyage[data-scene=jedi] #ally{bottom:16%}
+#voyage[data-scene=jedi] .closet-tab{font-size:clamp(14px,3.75vw,17px)}
+#voyage[data-scene=handstand]:before{background-image:url(art/temple.webp);background-size:cover}
+#mentor{position:absolute;width:23.5%;height:23.5%;object-fit:contain;transform:translate(-50%,-97%);opacity:.91;filter:drop-shadow(0 0 9px #79efffbb) saturate(.86);pointer-events:none}
+#spirit-level{position:relative;min-width:228px;flex-basis:100%;height:14px;margin:5px 0 10px;border-radius:8px;border:1px solid #bddfff66;background:linear-gradient(to right,#354562 35%,#10845f 35% 65%,#354562 65%)}
+#spirit-level i{position:absolute;top:50%;transform:translate(-50%,-50%);width:17px;height:17px;background:#ffc688;box-shadow:0 0 12px #ffc688;border-radius:50%}
+#spirit-level i.centered{background:#f2fffb;box-shadow:0 0 12px #64ffe8}
+@media(max-width:375px){
+  #voyage header{padding-inline:9px}
+  #voyage header .utilities{gap:5px}
+  #voyage header #chapters,#voyage header #voyage-sound{width:33px;height:34px}
+  #voyage header h1{font-size:10px;letter-spacing:.055em;gap:4px}
+  #voyage header h1 svg{width:23px}
+  #level-chip{padding:0 5px;font-size:13px}
+}

@@ -43,7 +43,7 @@ function personality(bot){
   return traits.includes(bot.trait)?bot.trait:'Curious';
 }
 function welcome(bot){
-  if(bot.memory?.rescued)return 'Remember the little glider we saved? I still hear its song.';
+  if(bot.memory?.rescued)return 'Remember '+(scoutNames[bot.memory.scout]||'Tavi')+'? Another map of the caves just arrived!';
   return {
     Brave:'I’ll light the way. Let’s go into the crystal cave together!',
     Curious:'I picked up a song under the temple. Can we find out who’s singing?',
@@ -54,8 +54,8 @@ function welcome(bot){
 function createJourney({getBot,land,pair,react,fitCrystal}){
   const worlds=journeyWorlds,voyage=$('voyage'),field=$('space-stage'),targets=$('targets');
   const routes=[
-    ['ceremony','Homeworld','globe'],['droid','Droid Bay','head'],['trials','Kyber trials','crystal'],
-    ['forge','Saber Forge','crest'],['training','Saber training','bolt'],['oath','Knighting','gear'],['holocron','My holocron','finish']
+    ['ceremony','Homeworld','globe'],['jedi','My Jedi & crew','crest'],['droid','Droid Bay','head'],['trials','Kyber trials','crystal'],
+    ['scouts','Choose a cave scout','head'],['forge','Saber Forge','crest'],['training','Saber training','bolt'],['balance','Boulder balance','orbit'],['handstand','Handstand','head'],['oath','Knighting','gear'],['holocron','My holocron','finish']
   ];
   const waiters=new Set();
   let ship=0;
@@ -99,9 +99,27 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     if(location.hash!=='#'+hash)location.hash=hash;
     else if(!voyage.hidden)open(hash);
   }
+  function displayLevel(){
+    $('level-chip').textContent='Lv '+journeyAccount.level+' · '+hero.credits+' CR';
+    $('level-chip').setAttribute('aria-label','My Jedi, level '+journeyAccount.level+', '+hero.xp+' XP and '+hero.credits+' credits');
+    $('level-chip').title='My Jedi · '+hero.xp+' XP · '+hero.credits+' Imperial Credits';
+  }
+  $('level-chip').onclick=()=>go('jedi');
+  function earn(xp,credits){
+    const up=journeyAccount.award(xp,credits);
+    $('earnings').textContent=(up?'Level '+journeyAccount.level+' unlocked!  ·  ':'')+'+'+xp+' XP  ·  +'+credits+' Imperial Credits';
+    displayLevel();
+    if(up)melody([1,1.5,2,3],196,180);
+  }
   function sceneStart(name,chapter,title,detail=''){
     cleanup();scene=name;voyage.hidden=false;
-    voyage.dataset.scene=name;
+    voyage.dataset.scene=name;displayLevel();$('earnings').textContent='';
+    $('outfitter').hidden=!['jedi','scouts'].includes(name);
+    $('outfit-tools').hidden=name!=='jedi';
+    $('ally').hidden=true;
+    if(hero.look.Crew&&['jedi','training','courage','compassion','wisdom','balance','holocron'].includes(name)){
+      $('ally').replaceChildren(crewImage(hero.look.Crew));$('ally').hidden=false;
+    }
     const hall=templeFor(q.world);
     voyage.dataset.local=String(!!hall.local);
     $('ship-choice').hidden=name!=='sky';
@@ -113,7 +131,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     $('chapter').textContent=chapter;$('objective').textContent=title;
     $('mission-detail').textContent=detail;
     $('planet-controls').hidden=$('galaxy').hidden=name!=='sky';
-    $('log').hidden=name==='sky';
+    $('log').hidden=['jedi','sky','scouts'].includes(name);
     $('guide').hidden=['sky','arrival'].includes(name);
     $('words').textContent='';$('speaker').textContent='';
     voyage.style.setProperty('--sky',worlds[q.world][2]);
@@ -152,7 +170,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       },'outline','next');
       row.insertAdjacentHTML('afterbegin',icon(glyph));
       if(key===location.hash.slice(1)||(!location.hash&&key==='forge'))row.setAttribute('aria-current','page');
-      if(i===2&&bot.memory?.level)row.title='Trials complete '+Math.min(bot.memory.level,3)+' of 3';
+      if(key==='trials'&&bot.memory?.level)row.title='Trials complete '+Math.min(bot.memory.level,3)+' of 3';
     });
     const dad=button(list,'A note from Dad',()=>{$('directory').close();familyMessage.open()},'outline','next');
     dad.insertAdjacentHTML('afterbegin',icon('save'));
@@ -218,7 +236,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
   $('next-world').onclick=()=>choose(q.world+1);
   $('galaxy').onsubmit=e=>{e.preventDefault();fly()};
   field.onpointerdown=e=>{
-    if(!['sky','arrival','oath','holocron'].includes(scene)||e.target.closest('button')||e.button!==0||!e.isPrimary||q.flight)return;
+    if(!['sky','arrival','oath','holocron','jedi','scouts'].includes(scene)||e.target.closest('button')||e.button!==0||!e.isPrimary||q.flight)return;
     drag={x:e.clientX,y:e.clientY,yaw:q.yaw,tilt:q.tilt,id:e.pointerId};
     field.setPointerCapture(e.pointerId);
   };
@@ -261,6 +279,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       local?landmark:'Temple of the '+climate.replace(/\b\w/g,c=>c.toUpperCase()));
     $('speaker').textContent='Incoming transmission';$('words').textContent=intro;
     primary('Build my droid',()=>go('droid'));
+    secondary('My Jedi',()=>go('jedi'));
     secondary('Change world',()=>open('ceremony'));
     melody([1,1.5,2,2.5+q.world%3*.25,3],crystals[id][1]*1.65,227);
   }
@@ -278,11 +297,13 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
   function meter(id,parent=$('mission-detail')){
     const div=document.createElement('div');div.id=id;parent.append(div);return div;
   }
-  function startTrial(index){
-    q.bits=[0,0,0];
+  function startTrial(index,practice=false){
+    q.bits=[0,0,0];q.waveAt=0;q.scout=hero.scout;
+    const friend=scoutNames[q.scout],rules=trialRules(journeyAccount.level);
+    q.stops=rules.stops;q.rockPulse=0;
     const [kind,title,detail]=[
       ['courage','Choose your kyber','Tap the color you want to earn.'],
-      ['compassion','Compassion','Lift all three rocks to free the glider.'],
+      ['compassion','Compassion','Lift all three rocks to free '+friend+'.'],
       ['wisdom','Wisdom','Line up the lights under the arrow.']
     ][index];
     sceneStart(kind,'Kyber trials   /   0'+(index+1)+' of 03',title,detail);
@@ -295,15 +316,51 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     function success(){
       hint=null;cancelAnimationFrame(playFrame);targets.replaceChildren();controls.replaceChildren();$('projection').hidden=true;
       $('objective').textContent=titles[index];
-      status.textContent=['The path is open.','The glider is free!','The door is open.'][index];
-      save({level:index+1,chosen:q.crystal,...(index===1?{rescued:true}:{})});
+      status.textContent=['The path is open.',friend+' is free!','The door is open.'][index];
+      if(!practice)save({level:index+1,chosen:q.crystal,...(index===1?{rescued:true,scout:q.scout}:{})});
+      earn([30,30,40][index],[15,20,25][index]);
       melody([1,1.25,1.5,2],220+index*44);
-      prompt([
-        'You remembered every note, '+bot.pilot+'! Your '+crystals[q.crystal][0].toLowerCase()+' crystal is calling us.',
-        'Look at those ears! I think you just made a friend, '+bot.pilot+'.',
+      if(index===1){
+        greetScout();
+        primary(practice?'Kyber trials':'Continue',()=>practice?go('trials'):startTrial(2));
+        return;
+      }
+      prompt(index===0?
+        'You remembered every note, '+bot.pilot+'! Your '+crystals[q.crystal][0].toLowerCase()+' crystal is calling us.':
         'Do you hear that, '+bot.pilot+'? A crystal in the wall is singing your song.'
-      ][index]);
+      );
       primary(index===2?'Follow the song':'Continue',()=>index===2?reveal():startTrial(index+1));
+    }
+    function greetScout(){
+      let count=0;
+      const replies=[
+        ['“Thanks, '+bot.pilot+'! Next time I’ll check the ceiling before I sing.”',
+          '“You found me, '+bot.pilot+'! My lights must be brighter than I thought.”',
+          '“Thanks, '+bot.pilot+'! I’ll stick to flying. Caves are too low.”'][q.scout],
+        '“You speak scout! That wave means ‘friends’ where I come from.”',
+        '“I mapped every tunnel in this cave. Twice. I got a little lost.”',
+        '“Hear that hum? The crystals sing back if you listen.”'
+      ];
+      function reply(){
+        $('speaker').textContent=friend+'   /   '+scoutRoles[q.scout];
+        $('words').textContent=replies[count%replies.length];
+        if(!muted){
+          const chirps=count%2?[724,416,655,886]:[434,771,537,892];
+          const line=count;
+          chirps.forEach((hz,i)=>later(()=>{
+            if(count===line&&!document.hidden)tone(hz,hz*(i===3?.76:1.29),.165,.046,'triangle');
+          },(line?0:690)+i*114));
+        }
+      }
+      function wave(){
+        const now=performance.now();
+        if(q.waveAt&&now-q.waveAt<810)return;
+        q.waveAt=now;count++;reply();engine.cue();
+      }
+      reply();
+      hit('Wave to '+friend,[0,.33],3.8,wave);
+      secondary('Wave to '+friend,wave);
+      hint=()=>speak(friend+' is waving! Tap to wave back.');
     }
     if(index===0){
       speak('These colors come from '+worlds[q.world][0]+'. Pick one now, then win it in the trials.');
@@ -331,7 +388,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       });
       hint=()=>speak('Your choice sets the color of the crystal that flies to you at the end.');
       function memoryGame(){
-        let round=0,pattern=echoPattern(0),played=0,phase='ready',stepTime=0,beat=-1;
+        let round=0,pattern=echoPattern(rules.extra),played=0,phase='ready',stepTime=0,beat=-1;
         const notes=[329.63,440,554.37];
         const labels=['Left','Middle','Right'];
         const taps=beaconSites.map((site,i)=>hit('Echo '+labels[i],site,1.79,()=>tap(i),labels[i]));
@@ -359,7 +416,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
           played=0;phase='listen';stepTime=-305;beat=-1;
           replay.disabled=true;assist.disabled=true;
           lights();report('Watch the lights');speak('Watch and listen. Your turn comes next.');
-          const interval=[870,735,620][round]+(reduced.matches?180:0);
+          const interval=[870,735,620][round]*rules.beat+(hero.look.Crew===6?130:0)+(reduced.matches?180:0);
           gameLoop(dt=>{
             stepTime+=dt;
             if(stepTime<0)return;
@@ -387,7 +444,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
           if(played!==pattern.length)return;
           phase='pass';lights();melody([1,1.5,2],294);
           if(++round===3){q.bits=[1,1,1];engine.cue();success();return}
-          phase='ready';played=0;pattern=echoPattern(round);
+          phase='ready';played=0;pattern=echoPattern(round+rules.extra);
           report('Listen for '+pattern.length+' notes');prompt('You got it! This one is a little longer.');
           replay.textContent='Next pattern';
         }
@@ -396,7 +453,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
             const i=pattern[played];lights(i);speak('Next, tap the '+labels[i].toLowerCase()+' crystal.');
           }else if(phase!=='listen')speak('Press Listen or Try again to hear the pattern.');
         };
-        report('Listen for 3 notes');lights();
+        report('Listen for '+pattern.length+' notes');lights();
         prompt(crystals[q.crystal][0]+' kyber! Remember the notes and echo them back. Three rounds open the path.');
       }
     }else if(index===1){
@@ -407,7 +464,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       const liftButton=primary('Lift rock',()=>lift(q.bits.findIndex(v=>!v)),'bolt');
       const help=secondary('Slow down',()=>{assisted=!assisted;help.textContent=assisted?'Normal speed':'Slow down';update()});
       function update(){
-        width=[.31,.25,.185][count]+(assisted?.104:0);
+        width=[.31,.25,.185][count]*rules.band+(hero.look.Crew===1?.045:0)+(assisted?.104:0);
         band.style.width=width*100+'%';band.style.left=(center-width/2)*100+'%';
         status.textContent=count+' / 3 lifted   ·   Tap Lift inside the green zone';
       }
@@ -416,6 +473,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       }
       function lift(i){
         if(i<0||q.bits[i]||cooldown>0)return;
+        q.rockPulse=performance.now();q.rockIndex=i;engine.cue();
         if(Math.abs(position-center)>width/2){
           tone(175,75,.4,.067);cooldown=560;gauge.classList.add('miss');
           speak('The rock slipped! Wait for the marker to cross the green band.');
@@ -425,24 +483,25 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
         tone(104,850,.77,.08,'triangle');count++;cooldown=620;
         engine.cue();react('wave',false);
         if(count===3){success();return}
-        reset();speak(count===1?'One is floating! The next rock is heavier.':'Last one! The green band is smaller now.');
+        reset();speak(count===1?friend+' can move! The next rock is heavier.':'Last one! The green band is smaller now.');
       }
       hint=()=>{if(!assisted)help.click();speak('I slowed it down. Tap Lift when the white line is in the green band.')};
-      reset();speak('Use the Force! Time your tap to lift each rock without dropping it.');
+      reset();speak(friend+', the '+scoutRoles[q.scout].toLowerCase()+', is trapped! Tap Lift when the line reaches green.');
       gameLoop(dt=>{
         cooldown=Math.max(0,cooldown-dt);
         if(!cooldown)gauge.classList.remove('miss');
-        phase+=dt/(1570-count*245)*(assisted||reduced.matches?.59:1);
+        phase+=dt*rules.sway/(1570-count*245)*(assisted||reduced.matches?.59:1);
         position=1-Math.abs(phase%2-1);
-        needle.style.left=position*100+'%';liftButton.classList.toggle('on-beat',Math.abs(position-center)<=width/2);
+        q.charging=cooldown===0&&Math.abs(position-center)<=width/2;
+        needle.style.left=position*100+'%';liftButton.classList.toggle('on-beat',q.charging);
       });
     }else{
-      const start=scrambleRings(),sizes=['Inner','Middle','Outer'],actions=[];
+      const start=scrambleRings(q.stops),sizes=['Inner','Middle','Outer'],actions=[];
       q.rings=start.slice();engine.cue();
       let turns=0;
       function report(){
-        status.textContent='Lights at the top   '+q.rings.filter(n=>n%4===0).length+' / 3   ·   '+turns+' turns';
-        actions.forEach((el,i)=>el.setAttribute('aria-label','Turn '+sizes[i].toLowerCase()+' ring, currently at '+['top','right','bottom','left'][q.rings[i]%4]));
+        status.textContent='Lights at the top   '+q.rings.filter(n=>n%q.stops===0).length+' / 3   ·   '+turns+' turns';
+        actions.forEach((el,i)=>el.setAttribute('aria-label','Turn '+sizes[i].toLowerCase()+' ring, currently at '+(q.rings[i]%q.stops===0?'top':'position '+(1+q.rings[i]%q.stops)+' of '+q.stops)));
       }
       for(let i=0;i<3;i++){
         const el=hit(sizes[i],[0,0],2.26+i*1.15,()=>{
@@ -451,7 +510,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
           actions.forEach(b=>b.classList.remove('pointed'));
           engine.cue();report();
           tone(165*(i+1),245*(i+1),.29,.072);
-          if(q.rings.every(n=>n%4===0))success();
+          if(q.rings.every(n=>n%q.stops===0))success();
         });
         el.classList.add('dial');el.style.zIndex=3-i;actions.push(el);
       }
@@ -459,7 +518,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       report();
       speak('Move all three lights to the top. The inner and middle rings each turn the next ring too.');
       hint=()=>{
-        const next=ringSolution(q.rings)[0];
+        const next=ringSolution(q.rings,q.stops)[0];
         actions.forEach((el,j)=>el.classList.toggle('pointed',j===next));
         speak('Turn the '+sizes[next].toLowerCase()+' ring. Solve from the inside out.');
       };
@@ -495,7 +554,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     if(!level)return resume();
     sceneStart('returning','Kyber trials   /   The crystal cave','Welcome back, '+bot.pilot);
     const name=crystals[memory.gem??memory.chosen??first][0];
-    speak(level===4?'I remember your '+name.toLowerCase()+' crystal and the little glider we saved. Want to hear the cave again?':
+    speak(level===4?'I remember your '+name.toLowerCase()+' crystal and our friend '+(scoutNames[memory.scout]||'Tavi')+'. Want to hear the cave again?':
       'You finished '+level+' of 3 trials. I saved our spot.');
     primary(level===4?'Use '+name+' kyber':'Continue trials',()=>{
       if(level!==4)return resume();
@@ -521,15 +580,20 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     viewCanvas.style.setProperty('--angle','-57deg');renderBlade();
     save({saber:{...build}});
     const status=$('mission-detail'),controls=$('commands');
-    let wave=0,hits=0,lives=3,score=0,chain=0,best=0,assisted=false,paused=false,mode='ready';
+    const shields=hero.look.Crew===2?4:3;
+    let wave=0,hits=0,lives=shields,score=0,chain=0,best=0,assisted=false,paused=false,mode='ready';
     let deck=[],cursor=0,timeout=0,clock=0,anchor=0,shot,elapsed=0,pointsAtStart=0;
-    const rules=()=>practiceRules(tier,wave,assisted);
+    const rules=()=>{
+      const r=practiceRules(tier,wave,assisted);
+      r.window*= (1-.008*(journeyAccount.level-1))*(hero.look.Crew===4?1.16:1);
+      return r;
+    };
     const record=Number(bot.memory?.highScore)||0;
     function hud(){
       status.textContent='Wave '+(wave+1)+' / 3   ·   '+hits+' / '+rules().blocks+' blocks   ·   '+score+' pts';
       const row=meter('shields');
       row.setAttribute('aria-label',lives+' shields left');
-      for(let j=0;j<3;j++){
+      for(let j=0;j<shields;j++){
         const pip=document.createElement('i');if(j<lives)pip.className='live';row.append(pip);
       }
       const label=document.createElement('span');label.textContent=chain?'Streak ×'+chain:'Shields';row.append(label);
@@ -624,8 +688,8 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     }
     function start(){
       controls.replaceChildren();targets.replaceChildren();paused=false;
-      $('objective').textContent='Deflect the lights';
-      hits=0;lives=3;cursor=0;score=pointsAtStart;chain=0;
+      $('earnings').textContent='';$('objective').textContent='Deflect the lights';
+      hits=0;lives=shields;cursor=0;score=pointsAtStart;chain=0;
       const r=rules();
       deck=Array(r.blocks).fill(false);
       for(let i=0;i<r.decoys;i++)deck.splice(1+Math.floor(Math.random()*(deck.length-1)),0,true);
@@ -639,6 +703,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
         $('objective').textContent='Shields down';
         promptRetry();primary('Retry wave',start);slowControl();return;
       }
+      earn(20+5*wave,10+5*wave+(hero.look.Crew===3?5:0));
       melody([1,1.25,1.5,2],261);react('spin',false);
       if(wave<2){
         const cleared=wave+1;wave++;pointsAtStart=score;
@@ -658,10 +723,10 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     }
     hint=()=>{
       if(mode==='live'&&!paused)pause(true);
-      speak('Block red before its ring fills. Let blue pass. Three misses cost a wave. Slow mode gives you more time.');
+      speak('Block red before its ring fills. Let blue pass. Lose all shields and retry the wave. Slow mode gives you more time.');
     };
     hud();speak('Three waves. Tap red before the ring fills. Let blue pass. Best score '+record+'.');
-    primary('Start wave 1',start);slowControl();
+    primary('Start wave 1',start);slowControl();secondary('Balance',()=>go('balance'));
   }
   function oath(){
     const bot=getBot();
@@ -698,7 +763,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     if(!memory.knighted||!navigator.share||!navigator.canShare)secondary('Kyber trials',()=>go('trials'));
     hint=()=>{
       if(memory.note){speak('“'+memory.note+'”');$('speaker').textContent='A message from Dad'}
-      else speak(memory.rescued?'I remember the day we saved a cave glider together on '+home+'.':'Our story started on '+home+'.');
+      else speak(memory.rescued?'I remember the day we saved '+(scoutNames[memory.scout]||'Tavi')+' together on '+home+'.':'Our story started on '+home+'.');
     };
   }
   function keepsake(bot,home,name,share=false){
@@ -750,6 +815,21 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       $('pilot').value=bot.pilot==='Captain'?'':bot.pilot;
       choose(bot.world,true);
     }else if(hash==='trials')trials();
+    else if(hash==='handstand'){
+      q.handstand=true;q.lean=0;
+      sceneStart('handstand','Jedi training   /   Focus','Hold the handstand');
+      runHandstand({q,engine,primary,secondary,go,gameLoop,speak,earn,targets});
+    }
+    else if(hash==='balance'){
+      q.band=Math.max(.39,.78-.021*(journeyAccount.level-1));q.height=-1.77;
+      sceneStart('balance','Jedi training   /   Control','Boulder balance');
+      runBalance({q,engine,primary,secondary,go,gameLoop,speak,earn});
+    }else if(hash==='jedi'||hash==='scouts'){
+      q.scout=hero.scout;
+      sceneStart(hash,hash==='jedi'?'Jedi wardrobe':'Compassion   /   Cast','');
+      openWardrobe({q,engine,go,getBot,scouts:hash==='scouts',displayLevel});
+    }
+    else if(hash==='compassion')startTrial(1,true);
     else if(hash==='training'){q.crystal=build.crystal;training()}
     else if(hash==='oath')oath();
     else holocron();

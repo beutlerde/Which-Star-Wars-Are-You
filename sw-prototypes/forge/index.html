@@ -165,24 +165,32 @@
     <header>
       <h1><span data-icon="crest"></span>The Ceremony</h1>
       <div class="utilities">
+        <button class="outline" id="level-chip" aria-label="My Jedi, level and credits"></button>
         <button id="voyage-sound" class="round" aria-label="Mute sound"></button>
-        <button id="chapters" class="outline"><span data-icon="grid"></span>Chapters</button>
+        <button id="chapters" aria-label="Chapters" class="outline"><span data-icon="grid"></span>Chapters</button>
       </div>
     </header>
     <div id="mission">
       <div class="eyebrow" id="chapter"></div>
       <h2 id="objective" tabindex="-1"></h2>
       <div id="mission-detail"></div>
+      <div id="earnings" role="status"></div>
       <button class="outline" id="ship-choice" aria-haspopup="dialog" hidden></button>
     </div>
     <section id="space-stage" aria-label="Interactive scene">
       <canvas id="cosmos" aria-hidden="true"></canvas>
       <div id="targets"></div>
+      <div id="ally" hidden></div>
+      <div id="outfit-tools" hidden><button id="mix" class="outline">Surprise me</button><button id="album" class="outline">My looks</button></div>
       <div id="planet-controls">
         <button class="round" id="prev-world" aria-label="Previous planet" data-icon="previous"></button>
         <button class="round" id="next-world" aria-label="Next planet" data-icon="next"></button>
       </div>
       <div id="projection" hidden></div>
+    </section>
+    <section id="outfitter" hidden>
+      <div id="closet-tabs"></div><div id="looks"></div>
+      <div id="outfit-desc"></div><div id="wear-actions"></div>
     </section>
     <form id="galaxy" hidden>
       <div id="world-card" aria-live="polite">
@@ -213,7 +221,7 @@
     <form id="dad-form">
       <p>Write a surprise for his knighting. He’ll see your words after he makes the Jedi promise.</p>
       <label for="dad-note">Your message <span id="note-size"></span></label>
-      <textarea id="dad-note" maxlength="92" rows="3" required placeholder="I’m proud of how you helped that little glider. I love you, kiddo."></textarea>
+      <textarea id="dad-note" maxlength="92" rows="3" required placeholder="I’m proud of how you helped Tavi. I love you, kiddo."></textarea>
       <button class="primary" id="make-link" type="submit">Create his link</button>
       <button class="outline" id="leave-here" type="button">Save for this device instead</button>
       <p class="privacy">Anyone with his link can read the note. Keep personal details out and share it only with family.</p>
@@ -284,9 +292,14 @@
   <script src="parts.js"></script>
   <script src="model.js"></script>
   <script src="droid-model.js"></script>
+  <script src="sound.js"></script>
   <script src="forge.js"></script>
   <script src="ships.js"></script>
+  <script src="scout.js"></script>
+  <script src="jedi.js"></script>
+  <script src="academy.js"></script>
   <script src="journey-model.js"></script>
+  <script src="rewards.js"></script>
   <script src="challenges.js"></script>
   <script src="messages.js"></script>
   <script src="journey.js"></script>

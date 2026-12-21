@@ -59,7 +59,7 @@ const familyMessage=(()=>{
     if(!note.value.trim())return;
     $('dad-link').value=link();$('dad-output').hidden=false;
     $('dad-share').hidden=!navigator.share;
-    $('dad-status').textContent='Send this link to his device. He can finish on his own.';
+    $('dad-status').textContent=navigator.share?'Use Share link to send via Messages or AirDrop. Or copy the link and text it to him.':'Tap Copy link, then paste it into a message for him.';
   };
   $('dad-copy').onclick=async()=>{
     try{

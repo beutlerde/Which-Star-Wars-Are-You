@@ -3,22 +3,21 @@ const ringLinks=[[0,1],[1,2],[2]];
 function turnRings(rings,lever){
   return rings.map((v,i)=>v+Number(ringLinks[lever].includes(i)));
 }
-function ringSolution(rings){
+function ringSolution(rings,stops=4){
   const sequence=[];
   let state=rings.slice();
   for(let i=0;i<3;i++){
-    while(state[i]%4){sequence.push(i);state=turnRings(state,i)}
+    while(state[i]%stops){sequence.push(i);state=turnRings(state,i)}
   }
   return sequence;
 }
-function scrambleRings(){
-  const options=[];
-  for(let code=1;code<64;code++){
-    const rings=[code%4,code>>2&3,code>>4];
-    if(rings.some(n=>n===0)||ringSolution(rings).length<6)continue;
-    options.push(rings);
+function scrambleRings(stops=4){
+  // Reject positions with short solutions. The fallback takes three full turns minus three moves.
+  for(let tries=0;tries<50;tries++){
+    const rings=Array.from({length:3},()=>1+Math.floor(Math.random()*(stops-1)));
+    if(ringSolution(rings,stops).length>=2*stops-2)return rings;
   }
-  return options[Math.floor(Math.random()*options.length)];
+  return [1,2,2];
 }
 function echoPattern(round){
   const pattern=Array.from({length:3},(_,i)=>i);

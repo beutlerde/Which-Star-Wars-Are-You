@@ -93,8 +93,8 @@ function setHum() {
   gain.gain.setValueAtTime(0,ctx.currentTime);
   gain.gain.linearRampToValueAtTime(.036,ctx.currentTime+.38);
   gain.connect(ctx.destination);
-  const pitch=crystals[build.crystal][1];
-  const notes=[pitch,pitch+2,pitch*2.015].map(hz=>{
+  const pitch=89+crystals[build.crystal][1]*.17;
+  const notes=[pitch,pitch+1.59,pitch*2.015,pitch*.503].map(hz=>{
     const osc=ctx.createOscillator();
     osc.frequency.value=hz;osc.type='triangle';
     osc.connect(gain);osc.start();return osc;
@@ -110,7 +110,7 @@ function soundIcon(){
   }
 }
 $('sound').onclick=()=>{
-  muted=!muted;soundIcon();setHum();
+  muted=!muted;if(muted)sounds.silence();soundIcon();setHum();
   if(!muted)tone(440,780,.17,.07);
 };
 soundIcon();
@@ -424,7 +424,7 @@ function select(next,component){
     tone(205,80,.19,.105,'triangle');
     tone(1240,750,.09,.034);
   }
-  navigator.vibrate?.(12);
+  if(navigator.userActivation?.hasBeenActive)navigator.vibrate?.(12);
   invalidate();
 }
 $('randomize').onclick=()=>{
@@ -440,11 +440,8 @@ $('ignite').onclick=()=>{
   $('ignite').setAttribute('aria-pressed',power);
   $('igniteText').textContent=power?'Retract':'Ignite';
   document.body.classList.toggle('lit',power);
-  if(power){
-    tone(52,430,.66,.14,'sawtooth');
-    tone(120,880,.4,.115,'triangle');
-    navigator.vibrate?.([18,30,44]);
-  } else tone(430,58,.56,.105,'sawtooth');
+  sounds.blade(power);
+  if(power)navigator.vibrate?.([18,30,44]);
   setHum();
   invalidate();
 };

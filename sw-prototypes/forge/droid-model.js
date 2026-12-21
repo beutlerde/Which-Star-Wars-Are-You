@@ -1385,7 +1385,7 @@ function createDroidModel(canvas,invalidate){
     positionDroid(pose);
     engine.render(scene,camera);
   }
-  function positionDroid({t,yaw,pitch,look,sleep,joy,wave,spin,lift,swap,which,energy,assembly=0}){
+  function positionDroid({t,yaw,pitch,look,sleep,joy,wave,spin,lift,swap,which,energy,assembly=0,fit=1,blink=0,motion=0}){
     white.color.set(0xe9ffff).multiplyScalar(1-.94*sleep);
     red.color.set(0xff503a).multiplyScalar(1-.96*sleep);
     amber.color.set(0xffac45).multiplyScalar(1-.94*sleep);
@@ -1414,7 +1414,13 @@ function createDroidModel(canvas,invalidate){
     joints.body.rotation.set(roller?.273+Math.sin(t*1.24)*.17+joy*.58:0,roller?-.17:0,roller?-.115:0);
     joints.gear.rotation.z=.055*Math.sin(t*2.1)+.21*wave;
     for(const [key,joint] of Object.entries(joints)){
-      const d=(which===key?swap:0)+assembly*({body:.32,head:.514,gear:1.017,optic:1.026}[key]);
+      const fitting=key===which;
+      const travel=fitting?motion:0;
+      const unit=joint.userData.unit;
+      unit.rotation.set(0,key==='head'?-swap*1.24:key==='gear'?travel*4:0,key==='body'?travel*.085:0);
+      const extend=key==='optic'?travel*.49+.169*travel*Math.sin(fit*21):0;
+      unit.scale.set(1,key==='optic'?1-.88*blink:key==='gear'?1-.66*travel:1,1+extend);
+      const d=(fitting?swap:0)+extend+assembly*({body:.32,head:.514,gear:1.017,optic:1.026}[key]);
       joint.userData.unit.position.set(0,key==='body'?-d:key==='optic'?0:d,key==='optic'?d:0);
     }
   }
@@ -1536,7 +1542,7 @@ function createFlatDroid(canvas,sharedSources,invalidate){
     function piece(key,x,y,scale=1){
       const art=image(key);if(!art)return;
       const [cx,cy]=centers[key][design[key]];
-      ctx.save();ctx.translate(x,-y-(which===key?swap:0));ctx.scale(scale,scale);
+      ctx.save();ctx.translate(x,-y-(which===key?swap:0));ctx.scale(scale,scale*(key==='optic'?1-.87*(pose.blink||0):1));
       const resolution=thumbnail?50:200;
       const width=art.width/resolution,height=art.height/resolution;
       ctx.drawImage(art,cx-width/2,-cy-height/2,width,height);

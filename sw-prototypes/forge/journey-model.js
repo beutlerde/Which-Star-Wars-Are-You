@@ -38,7 +38,7 @@ function createJourneyStage(canvas){
   function stop(){
     clearTimeout(timer);cancelAnimationFrame(frame);frame=0;kind='';
     root.traverse(m=>{if(m.isMesh||m.isLineSegments||m.isPoints)m.geometry.dispose();m.material?.dispose()});
-    root.clear();
+    root.clear();root.rotation.set(0,0,0);
   }
   function show(next,data){
     stop();kind=next;state=data;start=performance.now();
@@ -49,7 +49,9 @@ function createJourneyStage(canvas){
       else{
         dust(add);
         if(next==='courage')beacons(add);
-        if(next==='compassion')rescue(add);
+        if(next==='compassion'||next==='scouts')rescue(add);
+        if(next==='balance')balance(add);
+        if(next==='jedi'||next==='handstand')add(makeJedi(T,root,flare,state));
         if(next==='wisdom')dial(add);
         if(next==='reveal')reveal(add);
         if(next==='training')remote(add);
@@ -290,54 +292,58 @@ function createJourneyStage(canvas){
     });
   }
   function rescue(add){
-    // A little cave glider with velvet ears, a luminous crest and folded wings.
-    const pet=group(root,0,.08),face=group(pet,0,.31,.05);
-    const fur=0x64959d,cream=0xffe6bf;
-    oval(pet,fur,0,-.74,-.16,.82,1.01,.64);
-    oval(pet,cream,0,-.74,.13,.59,.83,.53);
-    oval(face,fur,0,0,0,1.05,.87,.82);
-    oval(face,cream,0,-.32,.41,.8,.51,.43);
-    for(const s of [-1,1]){
-      const ear=group(face,s*.67,.5,-.26);
-      oval(ear,fur,0,.74,0,.36,1.11,.257);
-      oval(ear,0xe5a59a,0,.79,.109,.259,.91,.184);
-      oval(ear,cream,0,.45,.192,.173,.56,.105);
-      oval(pet,fur,s*.698,-.61,.17,.281,.56,.32).rotation.z=s*.38;
-      oval(pet,cream,s*.51,-1.45,.27,.36,.22,.41);
-      oval(face,cream,s*.462,.052,.555,.438,.407,.222);
-      const eye=group(face,s*.447,.045,.657);
-      oval(eye,0x071424,0,0,0,.328,.35,.205,95);
-      oval(eye,0xc87b27,0,-.016,.109,.254,.273,.142,89);
-      oval(eye,0x030915,0,0,.162,.222,.245,.143,94);
-      oval(eye,basic(0xffffff),-.085,.104,.293,.057);
-      oval(eye,basic(ice),.12,-.083,.281,.029);
-      for(let n=0;n<3;n++)oval(face,basic(ice),s*(.24+n*.157),.5-n*.026,.669-n*.059,.04);
+    const scout=createCaveScout(T,root,flare,state.scout);
+    if(kind==='scouts'){
       add(t=>{
-        ear.rotation.z=-s*(state.bits.every(Boolean)?.29:.91)+.044*Math.sin(t*2.52);
-        eye.scale.y=1-.91*Math.pow(Math.max(0,Math.sin(t*1.67)),126);
+        root.rotation.set(0,state.yaw,0);
+        scout(t,3,4,t,reduced.matches);
       });
+      return;
     }
-    oval(face,0x362139,0,-.24,.838,.118,.078,.071);
-    const mouth=mesh(face,new T.TorusGeometry(.145,.019,6,24,2.16),0x673843,0,-.297,.841);
-    mouth.rotation.z=3.63;
-    gem(face,ice,.47,0,.54,.671);
     add(t=>{
-      const free=state.bits.every(Boolean);
-      face.rotation.z=.109*Math.sin(t*1.6)+(free?.14:-.18);
-      pet.position.y=.04*Math.sin(t*3)+(free?.18+.24*Math.abs(Math.sin(4*t)):0);
+      const elapsed=at=>at&&!reduced.matches?t-(at-start)*.001:Infinity;
+      scout(t,state.bits.filter(Boolean).length,elapsed(Math.max(...state.bits)),elapsed(state.waveAt),reduced.matches);
     });
     rockSites.forEach(([x,y],i)=>{
-      const rock=group(root,x,y,1.34);
+      const rock=group(root,x,y,1.84);
       const m=mesh(rock,new T.DodecahedronGeometry(.966),new T.MeshPhongMaterial({color:0x354963,flatShading:true}));
       edges(rock,m,0x7c9fba,.42);
       const mark=gem(rock,ice,.58,0,.05,.873);
       flare(rock,ice,0,.05,1,.98,.56);
       add(t=>{
-        const f=progress(t,state.bits[i],.68);
-        rock.position.set(x+Math.sign(x)*f*1.58,y+f*4.89,1.34);
-        rock.rotation.z=f*1.4;rock.scale.setScalar(1-f);rock.visible=f<1;
+        const f=progress(t,state.bits[i],.89);
+        rock.position.set(x+Math.sign(x)*f*1.58,y+f*4.89,1.84);
+        const pulse=rockShake(t,i);
+        rock.position.x+=pulse[0];rock.position.y+=pulse[1];
+        rock.rotation.z=f*1.4+pulse[0]*.84;rock.scale.setScalar(1-f);rock.visible=f<1;
         mark.rotation.y=t;
       });
+    });
+  }
+  function rockShake(t,i){
+    if(reduced.matches)return [0,0];
+    const picked=state.rockIndex===i;
+    const force=state.rockPulse?1-progress(t,state.rockPulse,.67):0;
+    const jitter=force*(picked?.129:.027)+(state.charging?.02:.003);
+    return [Math.sin(64*t+i)*jitter,Math.sin(47*t+2*i)*jitter*.74];
+  }
+  function balance(add){
+    const rock=group(root),rings=group(root);
+    const surface=mesh(rock,new T.DodecahedronGeometry(.921,1),new T.MeshPhongMaterial({color:0x46566c,flatShading:true}));
+    edges(rock,surface,0x719daa,.48);
+    gem(rock,ice,.675,0,0,.891);
+    const halo=flare(rock,ice,0,0,1.04,1.7);
+    for(const s of [-1,1]){
+      const strip=band(rings,ice,1.564,.032);
+      strip.position.y=s*(state.band||.78);strip.scale.y=.119;
+      for(let i=0;i<5;i++)block(rings,brass,s*1.64,-.4+.2*i,0,.118,.035,.041);
+    }
+    add(t=>{
+      const y=state.height??-1.77;
+      rock.position.set(.026*Math.sin(t*29),y+.035*Math.cos(t*23),.23);
+      rock.rotation.z=.124*Math.sin(t*3);
+      halo.material.color.set(Math.abs(y)<=state.band?0x7cffbe:gold);
+      for(const m of rings.children)if(m.geometry.type==='TorusGeometry')m.material.color.copy(halo.material.color);
     });
   }
   function progress(time,at,len){
@@ -367,8 +373,8 @@ function createJourneyStage(canvas){
       const gem=mesh(ring,new T.OctahedronGeometry(.249),basic(0xffcd58),0,r,.236);
       const light=flare(ring,gold,0,r,.51,1);
       add(t=>{
-        const done=state.rings[i]%4===0;
-        ring.rotation.z=-(state.rings[i]-(state.bits[i]?1-progress(t,state.bits[i],.225):0))*tau/4;
+        const done=state.rings[i]%state.stops===0;
+        ring.rotation.z=-(state.rings[i]-(state.bits[i]?1-progress(t,state.bits[i],.225):0))*tau/state.stops;
         gem.material.color.set(done?ice:0xffc248);
         light.material.color.set(done?ice:gold);light.material.opacity=1.6+.28*Math.sin(t*3);
       });
@@ -515,18 +521,45 @@ function createJourneyStage(canvas){
         circle(x,-y,.83,state.bits[i]?palette[state.colors[i]]:'#112739');
         diamond(x,-y,.62,state.bits[i]?'#ffffff':palette[state.colors[i]]);
       });
-    }else if(kind==='compassion'){
-      for(const x of [-.72,.72])circle(x,-1.33,.53,'#74b7c9');
-      circle(0,.55,1,'#78aabb');circle(0,-.59,1.12,'#9ad1d9');
-      for(const x of [-.48,.48]){circle(x,-.59,.26,'#051523');circle(x-.074,-.69,.06,'#ffffff')}
-      diamond(0,-.22,.12,'#110a18');
-      rockSites.forEach(([x,y],i)=>{if(!state.bits[i]){circle(x,-y,.86,'#293951');diamond(x,-y,.31,'#8ceeff')}});
+    }else if(kind==='scouts'||kind==='compassion'){
+      const elapsed=at=>at&&!reduced.matches?t-(at-start)*.001:Infinity;
+      const since=elapsed(Math.max(...state.bits));
+      const reply=Math.min(since-.65,elapsed(state.waveAt),kind==='scouts'&&!reduced.matches?t:Infinity);
+      const n=kind==='scouts'?3:state.bits.filter(Boolean).length;
+      let pose=n;
+      if(n===3){
+        if(since<.35)pose=2;
+        else if(since<.818)pose=6;
+        else if(reply<1.92)pose=4+Math.floor(Math.abs(reply)*5)%2;
+      }
+      for(let j=0;j<7;j++){
+        const name='art/scout-'+(7*state.scout+j)+'.webp';
+        if(!images.has(name)){const img=new Image();img.onload=cue;images.set(name,img);img.src=asset(name)}
+      }
+      const pic=images.get('art/scout-'+(7*state.scout+pose)+'.webp');
+      c.save();c.shadowBlur=0;
+      if(Math.cos(state.yaw)<0)c.scale(-1,1);
+      if(pic?.naturalWidth)c.drawImage(pic,-3,-3,6,6);
+      c.restore();
+      if(kind==='compassion')rockSites.forEach(([x,y],i)=>{
+        const f=progress(t,state.bits[i],.89);
+        if(f>=1)return;
+        const [dx,dy]=rockShake(t,i);
+        c.save();c.translate(x+dx+Math.sign(x)*1.58*f,-y-dy-4.89*f);c.scale(1-f,1-f);
+        circle(0,0,.86,'#293951');diamond(0,0,.31,'#8ceeff');c.restore();
+      });
+    }else if(kind==='balance'){
+      c.fillStyle='#6bfac32b';c.fillRect(-1.67,-state.band,3.34,2*state.band);
+      c.strokeStyle='#8affcd';c.strokeRect(-1.67,-state.band,3.34,2*state.band);
+      circle(0,-state.height,.845,'#293951');diamond(0,-state.height,.316,'#8ceeff');
+    }else if(kind==='jedi'||kind==='handstand'){
+      drawFlatJedi(c,state,images,cue);
     }else if(kind==='wisdom'){
       diamond(0,-2.62,.22,'#ffe49f');
       for(let i=2;i>=0;i--){
-        const r=.817+i*.564,a=state.rings[i]*tau/4;
+        const r=.817+i*.564,a=state.rings[i]*tau/state.stops;
         circle(0,0,r+.247,'#132738');circle(0,0,r-.22,'#050f19');
-        diamond(r*Math.sin(a),-r*Math.cos(a),.21,state.rings[i]%4?'#ffd577':'#8ceeff');
+        diamond(r*Math.sin(a),-r*Math.cos(a),.21,state.rings[i]%state.stops?'#ffd577':'#8ceeff');
       }
     }else if(kind==='training'){
       const at=state.remote;

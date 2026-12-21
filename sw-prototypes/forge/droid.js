@@ -67,16 +67,9 @@
   let mode='forge',category='body',machine,worldChosen=false,forgeTouched=false;
   let action='',started=0,partChange=-Infinity,partKey='',wakeTime=-Infinity;
   let yaw=-.29,pitch=0,look=.22,zoom=1,request=0,nextFrame=0,drag;
-  let timer,beeps=[],bubbleTimer;
+  let timer,bubbleTimer;
   function chirp(i=bot.voice){
-    beeps.forEach(clearTimeout);
-    if(muted)return;
-    audio();
-    const tune=notes[i],speed=[94,74,165,166,142,120][i];
-    beeps=tune.map((hz,j)=>setTimeout(()=>{
-      if(!document.hidden)tone(hz,i===3?tune[j+1]||hz:hz*(j%2?.91:1.12),
-        speed*.0016,.078*(i===4&&j>1?.36:1),[1,2,5].includes(i)?'triangle':'sine');
-    },speed*j));
+    if(!muted)sounds.call(i,notes[i]);
   }
   function cue(){
     if(!request)request=requestAnimationFrame(drawBot);
@@ -115,11 +108,16 @@
     if(boot)$('charge-fill').style.transform='scaleX('+clamp((still?8:tBoot)/5.64,0,1)+')';
     const spin=action==='spin'&&!still?curve*Math.PI*2:0;
     const lift=still?0:Math.sin(Math.PI*u)*happy*(action==='spin'?.34:.16);
-    const swap=still?0:Math.pow(1-clamp((now-partChange)/410,0,1),2)*.35;
+    const fit=still||mode!=='builder'?1:clamp((now-partChange)/1040,0,1);
+    const motion=Math.sin(Math.PI*fit)**2;
+    const swap=Math.max(0,1-fit*1.82)**2*.52;
+    const focus=partKey==='optic'||partKey==='head';
+    const blink=partKey==='optic'?Math.max(0,Math.sin((fit-.18)*Math.PI*4))**6:0;
+    const test=partKey==='voice'?motion*Math.sin(fit*24):0;
     if(mode==='builder'&&category==='finish'&&pendingFinishes.length&&!sheet)paintPreviews();
-    machine.render({w:canvas.clientWidth,h:canvas.clientHeight,t:still?0:now*.001,yaw:mini?.31:yaw+rise*1.103+scan*.077,
-      zoom:mini?1:zoom-.14*rise+.66*closeUp,pitch:mini?0:pitch,look:mini?.63:look+1.56*scan,sleep,assembly:rise,joy:still?Number(action!==''&&u<1):happy,
-      wave:still?0:happy,spin,lift,swap,which:partKey,mini,energy:mode==='forge'&&power?palette[build.crystal]:null});
+    machine.render({w:canvas.clientWidth,h:canvas.clientHeight,t:still?0:now*.001,yaw:mini?.31:yaw+rise*1.103+scan*.077+(partKey==='finish'?2*Math.PI*fit:0),
+      zoom:mini?1:zoom-.14*rise+.66*closeUp+(focus?.29:-.05)*motion,pitch:mini?0:pitch,look:mini?.63:look+1.56*scan+test+motion*(focus?1.7:0),sleep:Math.max(sleep,blink),assembly:rise,joy:still?Number(action!==''&&u<1):happy,
+      wave:still?0:happy,spin,lift,swap,fit,blink,motion,which:partKey,mini,energy:mode==='forge'&&power?palette[build.crystal]:null});
     clearTimeout(nextFrame);
     if(!still||action&&u<1||boot)nextFrame=setTimeout(cue,mini&&u===1?100:32);
   }
@@ -282,7 +280,11 @@
     refresh();syncParts();
     if(key==='body'&&i===6)react('wave',false);
     if(key==='voice')react();
-    else{tone(175,103,.16,.09,'triangle');tone(940,1210,.08,.045)}
+    else{
+      sounds.sample('servo',.23,{body:.67,head:.91,optic:1.58,gear:1.27,finish:.78}[key]);
+      sounds.sample('lock',.16,key==='body'?.71:1.38,.37);
+      if(key==='optic'||key==='gear')chirp();
+    }
   }
   for(const k of paints){
     const label=document.createElement('label'),field=document.createElement('input');
@@ -468,6 +470,8 @@
       const [start,phase,line,hz,end]=stages[n];
       hangar.dataset.phase=phase;$('boot-line').textContent=line;
       if(!document.hidden){
+        if(n<2)sounds.sample(n?'lock':'servo',.26,.78);
+        if(n===3)sounds.sample('talk',.23,1.6);
         tone(hz,end,n===0?1.66:.64,.073,'triangle');
         if(n===2||n===3)navigator.vibrate?.([28,74,22]);
         if(n===4||n===5)chirp();
@@ -526,7 +530,7 @@
   }
   buddy.onclick=()=>{
     react(personality(active)==='Goofy'?'spin':'wave');
-    say(active.memory?.rescued?'Remember that little glider we saved, '+active.pilot+'?':active.name+' reporting for duty, '+active.pilot+'!');
+    say(active.memory?.rescued?'Remember '+(scoutNames[active.memory.scout]||'Tavi')+', the scout we saved, '+active.pilot+'?':active.name+' reporting for duty, '+active.pilot+'!');
   };
   window.addEventListener('kyberchange',()=>{
     if(mode==='forge'&&active)react('wave',false);
@@ -562,7 +566,7 @@
     const route=familyMessage.route(location.hash.slice(1))||(location.protocol==='file:'?'ceremony':'forge');
     if($('dad-dialog').open)$('dad-dialog').close();
     const inBay=['droid','droid-finish','c3po'].includes(route);
-    const traveling=['dad','ceremony','trials','training','oath','holocron'].includes(route);
+    const traveling=['dad','ceremony','trials','compassion','scouts','balance','handstand','jedi','training','oath','holocron'].includes(route);
     story.stop();
     viewCanvas.tabIndex=0;viewCanvas.removeAttribute('aria-hidden');
     if(route==='c3po'){
