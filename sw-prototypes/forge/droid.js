@@ -635,7 +635,8 @@
   $('practice').onclick=()=>{location.hash=pendingLesson(bot.memory)||'training'};
   const yard=createHangar(()=>bot);
   function room(){
-    const route=familyMessage.route(location.hash.slice(1))||'ceremony';
+    const academy=location.hash==='#academy';
+    const route=academy?'hangar':familyMessage.route(location.hash.slice(1))||'ceremony';
     stopSignal();
     for(const dlg of [restoreDialog,$('bot-paint'),$('hangar-list')])if(dlg.open)dlg.close();
     if($('dad-dialog').open)$('dad-dialog').close();
@@ -649,7 +650,7 @@
     }
     $('forge').hidden=inBay||traveling||route==='hangar';$('bay').hidden=!inBay;
     setHum();clearTimeout(timer);resetPose();say('');
-    if(route==='hangar'){mode='hangar';yard.open();return}
+    if(route==='hangar'){mode='hangar';yard.open(academy);return}
     if(traveling){
       mode='journey';
       $('guide').append(canvas);canvas.tabIndex=-1;canvas.setAttribute('aria-hidden',true);

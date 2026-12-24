@@ -212,6 +212,7 @@
     </section>
     <div id="launch-status" role="status"></div>
     <section id="sortie" hidden aria-label="Flight training">
+      <canvas hidden id="canyon" aria-hidden="true"></canvas>
       <canvas id="spaceflight" tabindex="0" aria-label="Drag to steer your ship or use the arrow keys"></canvas>
       <button id="tour-ship" class="outline" hidden>Cabin</button>
       <div id="bridge-controls" hidden>
@@ -221,6 +222,20 @@
         <button class="outline" id="back-dock">Hangar</button>
         <div id="flight-stats" aria-live="polite"></div>
         <button class="outline" id="flight-pause">Pause</button>
+      </div>
+      <div hidden id="academy-hud">
+        <div id="nav-strip">
+          <div id="pilot-vitals"><div id="hull-bars"></div><b id="cr-score"></b></div>
+          <div id="race-progress"><b id="sector"></b><div><i></i></div></div>
+          <button id="seat-switch" class="round" data-icon="cockpit" aria-label="Switch camera"></button>
+          <button id="hold-flight" class="round" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
+        </div>
+        <div id="comlink" role="status"><img alt=""><span></span></div>
+        <div id="stick"><i></i><b>STEER</b></div>
+        <button id="barrel" data-control="roll"><span data-icon="revert"></span>Roll</button>
+        <button id="burn" data-control="boost"><span data-icon="bolt"></span>Boost</button>
+        <button id="cannon" data-control="fire"><span data-icon="focus"></span>Fire</button>
+        <div id="throttle"><b></b><div><i></i></div></div>
       </div>
       <div id="flight-panel"></div>
       <div id="flight-cue" role="status"></div>
@@ -406,6 +421,9 @@
   <script src="messages.js"></script>
   <script src="journey.js"></script>
   <script src="starcraft.js"></script>
+  <script src="canyon.js"></script>
+  <script src="canyon-view.js"></script>
+  <script src="academy-flight.js"></script>
   <script src="flight.js"></script>
   <script src="hangar.js"></script>
   <script src="droid.js"></script>

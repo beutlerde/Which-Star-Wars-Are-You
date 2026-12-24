@@ -24,7 +24,9 @@ function loadHangar(storage){
   for(const item of [craft,...fleet.map(row=>row.craft)]){
     if(item.special&&!earnedPart(hero,records,item.special))item.special=0;
   }
-  return {craft,fleet,records,assigned:!!data?.assigned};
+  const best=Number.isFinite(data?.academy?.best)&&data.academy.best>0?data.academy.best:0;
+  const stars=[1,2,3].includes(data?.academy?.stars)?data.academy.stars:0;
+  return {craft,fleet,records,assigned:!!data?.assigned,academy:{best,stars}};
 }
 const hangarData=loadHangar((()=>{try{return localStorage}catch{}})());
 function persistHangar(){
@@ -484,9 +486,9 @@ function createHangar(getBot){
         },'primary');
       }else{
         const mission=item.mission??0;
-        content.append(item.price?'Earn '+(item.price-hero.credits)+' more credits in Flight School.':'Win '+flightLessons[mission][0]+' once in any ship to earn this part.');
-        button(content,item.price?'Flight school':'Play '+flightLessons[mission][0],()=>{
-          dialog.close();openFlight(false);
+        content.append(item.price?'Earn '+(item.price-hero.credits)+' more credits in Starfighter Academy.':'Win '+flightLessons[mission][0]+' once in any ship to earn this part.');
+        button(content,item.price?'Academy':'Play '+flightLessons[mission][0],()=>{
+          dialog.close();openFlight(false,!item.price);
           if(!item.price)$('flight-panel').querySelector('[data-course="'+mission+'"]').click();
         },'primary');
       }
@@ -613,14 +615,16 @@ function createHangar(getBot){
     e.preventDefault();pose.yaw+=e.key==='ArrowLeft'?-.19:e.key==='ArrowRight'?.19:0;
     pose.pitch+=e.key==='ArrowUp'?-.118:e.key==='ArrowDown'?.118:0;adjust();
   };
-  function openFlight(inside){
+  function openFlight(inside,drills=false){
     flight=true;cancelAnimationFrame(frame);frame=0;
     yard.classList.remove('departing');yard.classList.add('flying');
     $('sortie').hidden=false;$('drydock').inert=$('dock-deck').inert=true;
     flights ||= createFlight(getBot,returnToDock,id=>{returnToDock();shop(id)});
-    flights.open(inside,renderer.portrait(true));
+    flights.open(inside,renderer.portrait(true),drills);
   }
+  function historyToHangar(){window.history.replaceState(null,'','#hangar')}
   function returnToDock(){
+    if(flight&&location.hash==='#academy')historyToHangar();
     flight=false;$('sortie').hidden=true;flights?.stop();yard.classList.remove('departing','flying');
     $('drydock').inert=$('dock-deck').inert=false;launchAt=null;cue();
   }
@@ -635,9 +639,10 @@ function createHangar(getBot){
   };
   new ResizeObserver(cue).observe(canvas);
   document.addEventListener('visibilitychange',()=>{if(!yard.hidden&&launchAt&&document.hidden)returnToDock();cue()});
-  function open(){
+  function open(academy=false){
     yard.hidden=false;renderer ||= yardRenderer(canvas);
     rebuild();show('hull');
+    if(academy)openFlight(false);
   }
   function stop(){
     if(yard.hidden)return;

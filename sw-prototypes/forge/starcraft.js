@@ -1661,7 +1661,7 @@ function assembleStarship(T,c,bot=null,mini=false){
     for(const [g,x,y,z,r] of motors){
       const torch=new T.Sprite(shine);g.add(torch);torch.position.set(x,y,z);
       const plume=mesh(g,hot,new T.CylinderGeometry(.41*r,0,1,16),x,y,z);plume.rotation.z=-pi/2;
-      lights.push([torch,plume,x,r]);
+      plume.userData.exhaust=true;lights.push([torch,plume,x,r]);
     }
   }
   function animate(t,key='',gap=0,burn=.04,fold=0){

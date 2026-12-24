@@ -84,10 +84,11 @@ function createFlight(getBot,leave,showRare){
   const sky=new Image(),planet=new Image(),freighter=new Image(),buddy=new Image();
   sky.src=asset('art/deep-space.webp');freighter.src=asset('art/yard-hull9.webp');
   for(let i=0;i<210;i++)stars.push([Math.random()*2*pi,Math.random(),Math.random()]);
+  const academy=createAcademy({panel,title,button,leave,choose,interior,canvas,buddy});
   function stop(){
-    mode='off';tour.hidden=deck.hidden=true;cancelAnimationFrame(frame);frame=0;held=false;keys.clear();
+    academy.stop();mode='off';tour.hidden=deck.hidden=true;cancelAnimationFrame(frame);frame=0;held=false;keys.clear();
   }
-  function open(inside,portrait){
+  function open(inside,portrait,drills=false){
     stop();pilot=getBot();planet.src=asset('art/world-'+pilot.world+'.webp');buddy.src=portrait||asset('art/bot-body-'+pilot.body+'.webp');
     reticle={x:0,y:0};target={x:0,y:0};time=0;last=0;flash=bolt=feedback=0;
     gem.src=asset('art/kyber-0.webp');
@@ -104,7 +105,7 @@ function createFlight(getBot,leave,showRare){
     rooms=new Image();rooms.src=asset('art/'+tile.sheet+'.webp');
     deck.style.setProperty('--console',layout.tint);
     shipName=matchingShip(ship())?.name||hullCatalog[ship().hull][0];
-    if(inside)interior();else choose();
+    if(inside)interior();else if(drills)choose();else school();
     frame=requestAnimationFrame(render);
   }
   function title(kicker,title,detail){
@@ -119,20 +120,29 @@ function createFlight(getBot,leave,showRare){
     const b=document.createElement('button');b.textContent=label;b.className=main?'primary':'outline';
     b.onclick=run;parent.append(b);return b;
   }
+  function school(){
+    tour.hidden=deck.hidden=true;mode='academy';
+    if(!academy.open(ship(),pilot,shipName)){
+      choose();
+      panel.querySelector('p').textContent='The canyon needs WebGL 2. You can still play the six cockpit drills here.';
+    }
+  }
   function interior(){
+    academy.hide();
     mode='cabin';deck.hidden=false;tour.hidden=false;project(4);
     deck.children[1].textContent=ship().crew?'Crew':'Kyber';
     panel.hidden=true;pause.hidden=true;cue.textContent='';
-    fire.textContent='Flight school';fire.hidden=false;
+    fire.textContent='Academy';fire.hidden=false;
   }
   function choose(){
-    mode='select';tour.hidden=deck.hidden=true;jump=0;
-    title('Flight school',hullCatalog[ship().hull][0],(pilot.pilot||'Captain')+', pick a mission.'+(ship().crew?' '+pilot.name+' is on board.':''));
+    academy.hide();mode='select';tour.hidden=deck.hidden=true;jump=0;
+    title('Cockpit drills',hullCatalog[ship().hull][0],(pilot.pilot||'Captain')+', pick a mission.'+(ship().crew?' '+pilot.name+' is on board.':''));
     const grid=document.createElement('div');grid.className='courses';panel.append(grid);
     flightLessons.forEach(([name],i)=>{
       const b=button(name,()=>brief(i),false,grid);b.dataset.course=i;
       const tag=document.createElement('span');tag.textContent=hangarData.records[i]?'Rank '+Math.min(12,hangarData.records[i]+1):'First flight';b.append(tag);
     });
+    if(academy.ready())button('Starfighter Academy',school,true);
     button('View cockpit',interior);
   }
   function brief(i){
@@ -216,7 +226,7 @@ function createFlight(getBot,leave,showRare){
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{held=false};
   fire.onpointerdown=e=>{fire.setPointerCapture(e.pointerId);keys.add('Space')};
   fire.onpointerup=fire.onlostpointercapture=fire.onpointercancel=()=>keys.delete('Space');
-  fire.onclick=()=>{if(mode==='cabin')choose()};
+  fire.onclick=()=>{if(mode==='cabin')school()};
   window.addEventListener('keydown',e=>{
     if(mode!=='play')return;
     if(e.key==='Escape'||e.key==='p'){pauseRun();return}
@@ -703,7 +713,9 @@ function createFlight(getBot,leave,showRare){
     if(mode==='cabin'){signal+=dt;jump=Math.max(0,jump-dt)}
     if(mode==='play')step(dt);
     else if(mode==='warp'){age+=dt;if(age>(reduced.matches?.24:1.86))debrief()}
-    surface();if(mode==='play')drawMission();cockpit();
+    if(mode==='academy'){
+      if(academy.step(dt,width,height,ctx))cockpit();
+    }else{surface();if(mode==='play')drawMission();cockpit()}
     frame=requestAnimationFrame(render);
   }
   return {open,stop};
