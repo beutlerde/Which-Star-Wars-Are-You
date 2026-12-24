@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080f15">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2381eaff' d='M12 0l2 5-2 12-2-12ZM2 5l6 5 3 7-6-5zm20 0-6 5-3 7 6-5zM1 11l10 8 1 5-8-8zm22 0-10 8-1 5 8-8Z'/%3E%3C/svg%3E">
+  <title>Saber Forge | The Jedi Ceremony</title>
+  <link rel="stylesheet" href="forge.css">
+  <link rel="stylesheet" href="hangar.css">
+</head>
+<body>
+  <main id="forge" hidden>
+    <section id="studio" aria-label="Lightsaber workbench">
+      <div class="room"></div>
+      <div id="spill"></div>
+      <canvas id="view" aria-label="Your lightsaber. Drag to rotate, pinch or scroll to zoom. Use the arrow keys to rotate." tabindex="0"></canvas>
+      <button id="practice" hidden class="outline">Train<span data-icon="next"></span></button>
+      <button id="buddy" hidden><span id="transmission" role="status"></span></button>
+      <header>
+        <h1><span id="crest"></span>Saber Forge</h1>
+        <div class="utilities">
+          <button id="forge-chapters" class="round" title="Ceremony chapters" aria-label="Ceremony chapters" data-icon="globe"></button>
+          <button id="to-bay" class="outline link-workshop"><span data-icon="head"></span>Droid Bay</button>
+          <button id="sound" class="round" aria-label="Mute sound" title="Mute sound"></button>
+          <button id="library" title="My sabers" aria-label="My sabers" class="outline"><span data-icon="collection"></span>My sabers</button>
+        </div>
+      </header>
+      <div class="view-tools">
+        <button class="shuffle" id="randomize" title="Randomize all parts"><span data-icon="shuffle"></span>Randomize</button>
+        <span class="rotate-hint"><span data-icon="orbit"></span><span id="hint">Drag to rotate</span></span>
+        <div class="zoom">
+          <button id="colors" aria-controls="paint-bar paint-options" aria-expanded="false"><span class="wheel" aria-hidden="true"></span>Colors</button>
+          <button id="out" title="Zoom out" aria-label="Zoom out" data-icon="minus"></button>
+          <button id="in" title="Zoom in" aria-label="Zoom in" data-icon="plus"></button>
+          <button id="home" title="Reset view" aria-label="Reset view" data-icon="focus"></button>
+        </div>
+      </div>
+    </section>
+    <section class="deck" aria-label="Build your lightsaber">
+      <div class="deck-inner">
+        <div class="selection-bar" id="parts-bar">
+          <div id="tabs" role="tablist" aria-label="Saber components"></div>
+          <div class="pager" role="group" aria-label="Browse parts">
+            <button id="previous" aria-label="Previous parts" data-icon="previous"></button>
+            <span id="range" aria-live="polite" aria-atomic="true"></span>
+            <button id="next" aria-label="Next parts" data-icon="next"></button>
+            <button id="browse" aria-haspopup="dialog"><span data-icon="grid"></span>View all</button>
+          </div>
+        </div>
+        <div id="paint-bar" hidden>
+          <div id="zones" role="group" aria-label="Part to color"></div>
+          <button id="done-paint" class="outline"><span data-icon="tick"></span>Done</button>
+        </div>
+        <div class="tray">
+          <div id="options" role="tabpanel"></div>
+          <div id="paint-options" hidden>
+            <div class="paint-heading">
+              <span id="color-label" role="status"></span>
+              <button id="reset-paint">Reset all colors</button>
+            </div>
+            <div id="swatches" role="group" aria-label="Part color">
+              <label id="custom-chip" title="Custom color">
+                <span class="chip" data-icon="plus"></span>
+                <span class="color-name">Custom</span>
+                <input id="custom-color" type="color" aria-label="Custom color">
+              </label>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="ignite" class="primary" aria-pressed="false"><span data-icon="power"></span><span id="igniteText">Ignite</span></button>
+            <button id="save" class="outline"><span data-icon="save"></span>Save saber</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <main id="bay" hidden>
+    <section id="hangar" aria-label="Droid workbench">
+      <div class="room"></div>
+      <div class="landing" aria-hidden="true"></div>
+      <div id="mount">
+        <canvas id="bot" role="button" aria-label="Your droid. Tap to interact or drag to rotate." tabindex="0"></canvas>
+        <div id="radio-waves" hidden aria-hidden="true">
+          <i></i><i></i><i></i><b></b>
+        </div>
+      </div>
+      <div id="edit-tools" role="group" aria-label="Droid edits" hidden>
+        <button id="undo-bot" title="Undo change" disabled><span data-icon="undo"></span>Undo</button>
+        <button id="redo-bot" title="Redo change" disabled><span data-icon="redo"></span>Redo</button>
+        <button id="revert-bot" title="Revert to original" aria-label="Revert to original" aria-haspopup="dialog"><span data-icon="revert"></span>Revert</button>
+      </div>
+      <header>
+        <h1><span class="bay-mark" data-icon="head"></span>Droid Bay</h1>
+        <div class="utilities">
+          <button id="to-forge" class="outline link-workshop"><span data-icon="crest"></span>Saber Forge</button>
+          <button id="bot-sound" class="round" aria-label="Mute sound"></button>
+          <button id="fleet" class="outline" title="My droids" aria-label="My droids"><span data-icon="collection"></span>My droids</button>
+        </div>
+      </header>
+      <div class="view-tools" id="bot-tools">
+        <button class="shuffle" id="mix-bot"><span data-icon="shuffle"></span>Randomize</button>
+        <button class="outline" id="to-depot" aria-label="Droid Depot · Unlock companions"><span data-icon="collection"></span>Droid Depot</button>
+        <span class="rotate-hint"><span data-icon="orbit"></span><span id="bot-hint">Drag to rotate</span></span>
+        <div class="zoom">
+          <button id="bot-colors"><span class="wheel"></span>Colors</button>
+          <button id="close-look" aria-label="Toggle close-up" title="Close-up" aria-pressed="false" data-icon="magnify"></button>
+          <button id="bot-home" data-icon="focus" aria-label="Reset view"></button>
+        </div>
+      </div>
+      <div id="scan" aria-hidden="true"><div></div></div>
+      <div id="signal" aria-live="polite"></div>
+    </section>
+    <section class="deck" aria-label="Droid ceremony">
+      <div class="deck-inner" id="builder" hidden>
+        <div class="selection-bar">
+          <div id="bot-tabs" role="tablist" aria-label="Droid components"></div>
+          <div id="bot-info"></div>
+        </div>
+        <div class="tray">
+          <div id="bot-options" role="tabpanel"></div>
+          <div class="actions">
+            <button class="primary" id="wake"><span data-icon="power"></span>Wake up</button>
+            <button class="outline" id="back-worlds"><span data-icon="globe"></span>Homeworld</button>
+          </div>
+        </div>
+      </div>
+      <div class="sequence" id="link-up" hidden>
+        <div class="instructions">
+          <div class="eyebrow">The ceremony &nbsp; / &nbsp; 03</div>
+          <h2>First spark</h2>
+          <div id="traits" role="group" aria-label="Choose a personality">
+            <button>Brave</button><button>Curious</button><button>Goofy</button>
+          </div>
+          <label for="bot-name">Name your companion</label>
+          <div class="name-field">
+            <input type="text" maxlength="18" autocomplete="off" id="bot-name" placeholder="Pip">
+            <button id="rename" aria-label="Suggest a name" data-icon="shuffle"></button>
+          </div>
+        </div>
+        <fieldset>
+          <legend>Tap both cells to bring your droid to life.</legend>
+          <div class="cells">
+            <button class="cell" aria-pressed="false"><span data-icon="bolt"></span>Power core</button>
+            <button class="cell" aria-pressed="false"><span data-icon="bolt"></span>Memory</button>
+          </div>
+        </fieldset>
+        <button id="rebuild" class="outline"><span data-icon="previous"></span>Edit droid</button>
+      </div>
+      <div id="ignition" hidden>
+        <div class="eyebrow" id="boot-label"></div>
+        <h2 id="boot-line" aria-live="polite"></h2>
+        <div class="charge-track"><div id="charge-fill"></div></div>
+        <button id="skip-boot">Skip animation</button>
+      </div>
+      <div class="sequence" id="bond" hidden>
+        <div class="instructions">
+          <div class="eyebrow" id="paired"></div>
+          <h2 id="hello"></h2>
+          <p id="first-words"></p>
+        </div>
+        <div id="play">
+          <button class="outline" id="greet"><span data-icon="voice"></span>Beep</button>
+          <button class="outline" id="dance"><span data-icon="orbit"></span>Spin</button>
+          <button class="outline" id="revise"><span data-icon="head"></span>Edit</button>
+        </div>
+        <div id="depart">
+          <button id="to-cave" class="primary">Kyber trials<span data-icon="next"></span></button>
+          <button id="next-forge">Go straight to the forge</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <main id="shipyard" hidden>
+    <section id="drydock" aria-label="Starship workbench">
+      <div id="keel-shadow"></div>
+      <canvas id="vessel" tabindex="0" aria-label="Your ship. Drag to turn it or pinch to zoom. Arrow keys rotate."></canvas>
+      <canvas id="volley" hidden aria-hidden="true"></canvas>
+      <header>
+        <h1><span data-icon="ship"></span>Starship Hangar</h1>
+        <div class="utilities">
+          <button id="yard-sound" class="round" aria-label="Mute sound"></button>
+          <button id="yard-library" class="outline" aria-label="My ships"><span data-icon="collection"></span>My ships</button>
+          <button id="yard-chapters" class="round" aria-label="Chapters" data-icon="grid"></button>
+        </div>
+      </header>
+      <div id="craft-label"><span id="hull-model"></span><b id="ship-title"></b></div>
+      <div class="view-tools" id="dock-tools">
+        <div class="utilities">
+          <button class="round" id="undo-ship" aria-label="Undo" data-icon="undo"></button>
+          <button class="round" id="redo-ship" aria-label="Redo" data-icon="redo"></button>
+          <button class="round" id="reset-ship" aria-label="Restore factory design" data-icon="revert"></button>
+        </div>
+        <span class="rotate-hint"><span data-icon="orbit"></span>Drag to rotate</span>
+        <div class="utilities">
+          <button class="outline" id="cab-view"><span data-icon="cockpit"></span>Inside</button>
+          <button class="round" id="zoom-ship" aria-label="Zoom in" data-icon="magnify"></button>
+          <button class="round" id="align-ship" aria-label="Center ship" data-icon="focus"></button>
+        </div>
+      </div>
+    </section>
+    <section class="deck" id="dock-deck" aria-label="Ship components">
+      <div id="dock-inner">
+        <div id="craft-tabs" role="group" aria-label="Select a part"></div>
+        <div id="dock-info"></div>
+        <div id="fittings" role="group" aria-label="Parts"></div>
+        <div id="dock-actions">
+          <button id="save-ship" class="outline"><span data-icon="save"></span>Save ship</button>
+          <button id="take-off" class="primary"><span data-icon="ship"></span>Launch</button>
+        </div>
+      </div>
+    </section>
+    <div id="launch-status" role="status"></div>
+    <section id="sortie" hidden aria-label="Flight training">
+      <canvas hidden id="canyon" aria-hidden="true"></canvas>
+      <canvas id="spaceflight" tabindex="0" aria-label="Drag to steer your ship or use the arrow keys"></canvas>
+      <button id="tour-ship" class="outline" hidden>Cabin</button>
+      <div id="bridge-controls" hidden>
+        <button>Scan</button><button>Crew</button><button>Jump</button>
+      </div>
+      <div id="flight-top">
+        <button class="outline" id="back-dock">Hangar</button>
+        <button class="outline" id="squad-entry">Dad’s Squadron</button>
+        <div id="flight-stats" aria-live="polite"></div>
+        <button class="outline" id="flight-pause">Pause</button>
+      </div>
+      <div hidden id="academy-hud">
+        <div id="nav-strip">
+          <div id="pilot-vitals"><div id="hull-bars"></div><b id="cr-score"></b></div>
+          <div id="race-progress"><b id="sector"></b><div><i></i></div></div>
+          <button id="seat-switch" class="round" data-icon="cockpit" aria-label="Switch camera"></button>
+          <button id="hold-flight" class="round" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
+        </div>
+        <div id="comlink" role="status"><img alt=""><span></span></div>
+        <button id="copilot"><img alt=""><strong></strong><span></span></button>
+        <button id="power-move" hidden></button>
+        <div id="stick"><i></i><b>STEER</b></div>
+        <button id="barrel" data-control="roll"><span data-icon="revert"></span>Roll</button>
+        <button id="burn" data-control="boost"><span data-icon="bolt"></span>Boost</button>
+        <button id="cannon" data-control="fire"><span data-icon="focus"></span>Fire</button>
+        <div id="throttle"><b></b><div><i></i></div></div>
+      </div>
+      <div id="flight-panel"></div>
+      <div id="flight-cue" role="status"></div>
+      <button id="fire-ship" class="primary" hidden>Fire</button>
+    </section>
+  </main>
+  <dialog id="squad-link" aria-labelledby="squad-title">
+    <div class="dialog-heading"><h2 id="squad-title">Dad’s Squadron</h2><button class="round" id="squad-close" data-icon="close" aria-label="Close"></button></div>
+    <div id="squad-body"></div><p id="squad-error" role="status"></p>
+  </dialog>
+  <dialog id="yard-modal" aria-labelledby="yard-heading">
+    <div class="dialog-heading"><h2 id="yard-heading"></h2><button id="close-yard" aria-label="Close" class="round" data-icon="close"></button></div>
+    <div id="yard-content"></div>
+  </dialog>
+  <main id="voyage" hidden>
+    <header>
+      <h1><span data-icon="crest"></span>The Ceremony</h1>
+      <div class="utilities">
+        <button class="outline" id="level-chip" aria-label="My Jedi, level and credits"></button>
+        <button id="voyage-sound" class="round" aria-label="Mute sound"></button>
+        <button id="chapters" aria-label="Chapters" class="outline"><span data-icon="grid"></span>Chapters</button>
+      </div>
+    </header>
+    <div id="mission">
+      <div class="eyebrow" id="chapter"></div>
+      <h2 id="objective" tabindex="-1"></h2>
+      <div id="mission-detail"></div>
+      <div id="identity" hidden></div>
+      <div id="earnings" role="status"></div>
+      <button class="outline" id="ship-choice" aria-haspopup="dialog" hidden></button>
+    </div>
+    <section id="space-stage" aria-label="Interactive scene">
+      <canvas id="cosmos" aria-hidden="true"></canvas>
+      <div id="targets"></div>
+      <div id="ally" hidden></div>
+      <button id="inspect" class="round" hidden aria-label="Toggle character close-up" aria-pressed="false" data-icon="magnify"></button>
+      <div id="outfit-tools" hidden><button id="mix" class="outline">Surprise me</button><button id="album" class="outline">My looks</button></div>
+      <div id="planet-controls">
+        <button class="round" id="prev-world" aria-label="Previous planet" data-icon="previous"></button>
+        <button class="round" id="next-world" aria-label="Next planet" data-icon="next"></button>
+      </div>
+      <div id="projection" hidden></div>
+    </section>
+    <section id="outfitter" hidden>
+      <div id="closet-tabs"></div><div id="looks"></div>
+      <div id="outfit-desc"></div><div id="wear-actions"></div>
+    </section>
+    <form id="galaxy" hidden>
+      <div id="world-card" aria-live="polite">
+        <div class="eyebrow" id="region"></div>
+        <h2 id="planet-name"></h2>
+        <div id="terrain"></div>
+      </div>
+      <div id="navigation">
+        <div id="chart">
+          <div id="planets" aria-label="Homeworlds"></div>
+          <button id="all-worlds" type="button" class="outline"><span data-icon="grid"></span>All 20</button>
+        </div>
+        <div id="landing">
+          <label for="pilot">Jedi name</label>
+          <input autocomplete="off" maxlength="18" type="text" id="pilot" placeholder="Captain" enterkeyhint="done">
+          <button class="primary" id="land" type="submit">Land<span data-icon="next"></span></button>
+        </div>
+      </div>
+    </form>
+    <section id="log" hidden>
+      <button id="guide" aria-label="Ask your droid for a hint"><span data-icon="gear"></span></button>
+      <div id="speech" role="status"><div class="eyebrow" id="speaker"></div><div id="words"></div></div>
+      <div id="commands"></div>
+    </section>
+  </main>
+  <dialog id="dad-dialog" aria-labelledby="dad-heading">
+    <div class="dialog-heading"><h2 id="dad-heading">A note from Dad</h2><button id="close-dad" class="round" aria-label="Close" data-icon="close"></button></div>
+    <div id="dad-modes">
+      <button class="outline" data-mode="send">Make code</button>
+      <button class="outline" data-mode="receive">Enter code</button>
+      <button class="outline" data-mode="link">Write note</button>
+    </div>
+    <section id="dad-send">
+      <p>Choose three lines. Read the four digits over the phone or text them to someone with him.</p>
+      <div id="phrase-picks"></div>
+      <output id="dad-digits" aria-label="Message code"></output>
+      <p>He taps <strong>Dad’s code</strong> before making his promise. The words appear at his knighting.</p>
+      <p class="privacy">Works offline with preset lines. Anyone with the code can recreate this note.</p>
+    </section>
+    <form id="dad-receive" hidden>
+      <label for="dad-pin">Type the four numbers Dad gave you.</label>
+      <input id="dad-pin" type="text" inputmode="numeric" autocomplete="off" maxlength="4" required placeholder="0000">
+      <p id="pin-error" role="alert"></p>
+      <button class="primary" type="submit">Save my surprise</button>
+    </form>
+    <form id="dad-form" hidden>
+      <p>Write a surprise for his knighting. He’ll see your words after he makes the Jedi promise.</p>
+      <label for="dad-note">Your message <span id="note-size"></span></label>
+      <textarea id="dad-note" maxlength="92" rows="3" required placeholder="I’m proud of how you helped Tavi. I love you, kiddo."></textarea>
+      <button class="primary" id="make-link" type="submit">Create his link</button>
+      <button class="outline" id="leave-here" type="button">Save for this device instead</button>
+      <p class="privacy">Anyone with his link can read the note. Keep personal details out and share it only with family.</p>
+      <div id="dad-output" hidden>
+        <input readonly id="dad-link" aria-label="His ceremony link">
+        <button class="outline" type="button" id="dad-copy">Copy link</button>
+        <button class="outline" type="button" id="dad-share">Share link</button>
+      </div>
+      <p id="dad-status" role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="ships" aria-labelledby="fleet-heading">
+    <div class="dialog-heading"><h2 id="fleet-heading">Choose your ship</h2><button id="close-ships" class="round" aria-label="Close" data-icon="close"></button></div>
+    <div id="ship-list"></div>
+  </dialog>
+  <dialog id="kyber-picker" aria-labelledby="choice-heading">
+    <div class="dialog-heading"><h2 id="choice-heading">Choose your kyber</h2><button class="round" aria-label="Close colors" data-icon="close" id="close-kyber"></button></div>
+    <div id="kyber-list"></div>
+  </dialog>
+  <dialog id="star-map" aria-labelledby="map-title">
+    <div class="dialog-heading"><h2 id="map-title">Choose a homeworld</h2><button class="round" id="close-map" aria-label="Close map" data-icon="close"></button></div>
+    <div id="destinations"></div>
+  </dialog>
+  <dialog id="directory" aria-labelledby="route-title">
+    <div class="dialog-heading"><h2 id="route-title">Chapters</h2><button class="round" id="close-route" aria-label="Close chapters" data-icon="close"></button></div>
+    <div id="routes"></div>
+  </dialog>
+  <dialog id="restore-design" aria-labelledby="restore-label">
+    <div class="dialog-heading">
+      <h2 id="restore-label">Revert to original</h2>
+      <button id="cancel-restore" class="round" aria-label="Cancel" data-icon="close"></button>
+    </div>
+    <p>Choose a design to restore. Your droid keeps its name, personality and memories.</p>
+    <button class="outline" id="restore-start"><img alt=""><span>Original design<small></small></span></button>
+    <button class="outline" id="restore-kit"><img alt=""><span>Factory parts &amp; colors<small></small></span></button>
+    <p>You can undo this change.</p>
+  </dialog>
+  <dialog id="bot-paint" aria-labelledby="paint-title">
+    <div class="dialog-heading">
+      <h2 id="paint-title">Droid colors</h2>
+      <button class="round" id="paint-close" aria-label="Close" data-icon="close"></button>
+    </div>
+    <div id="bot-channels"></div>
+    <button class="primary" id="paint-apply"><span data-icon="tick"></span>Done</button>
+  </dialog>
+  <dialog id="hangar-list" aria-labelledby="fleet-title">
+    <div class="dialog-heading">
+      <h2 id="fleet-title">My droids</h2>
+      <button class="round" id="fleet-close" aria-label="Close" data-icon="close"></button>
+    </div>
+    <div id="robots"></div>
+    <button id="another" class="primary"><span data-icon="plus"></span>New droid</button>
+  </dialog>
+  <dialog id="gallery" aria-labelledby="gallery-title">
+    <div class="dialog-heading">
+      <h2 id="gallery-title"></h2>
+      <span id="count"></span>
+      <button class="round" aria-label="Close parts" id="gallery-close" data-icon="close"></button>
+    </div>
+    <div id="grid"></div>
+  </dialog>
+  <dialog id="drawer">
+    <div class="dialog-heading">
+      <h2 id="dialog-title"></h2>
+      <button class="round" aria-label="Close" id="close" data-icon="close"></button>
+    </div>
+    <form id="naming">
+      <label for="saber-name">Name your lightsaber</label>
+      <input id="saber-name" type="text" autocomplete="off" maxlength="36" required>
+      <button class="primary" type="submit"><span data-icon="save"></span>Save saber</button>
+    </form>
+    <div id="saved"></div>
+    <p id="message" role="status"></p>
+  </dialog>
+  <div id="notice" role="status"></div>
+  <script src="vendor/three.min.js"></script>
+  <script src="catalog.js"></script>
+  <script src="parts.js"></script>
+  <script src="model.js"></script>
+  <script src="droid-model.js"></script>
+  <script src="sound.js"></script>
+  <script src="forge.js"></script>
+  <script src="ships.js"></script>
+  <script src="scout.js"></script>
+  <script src="sculpture.js"></script>
+  <script src="companions.js"></script>
+  <script src="jedi.js"></script>
+  <script src="academy.js"></script>
+  <script src="journey-model.js"></script>
+  <script src="rewards.js"></script>
+  <script src="challenges.js"></script>
+  <script src="messages.js"></script>
+  <script src="journey.js"></script>
+  <script src="starcraft.js"></script>
+  <script src="canyon.js"></script>
+  <script src="squadron.js"></script>
+  <script src="coruscant.js"></script>
+  <script src="canyon-view.js"></script>
+  <script src="academy-flight.js"></script>
+  <script src="flight.js"></script>
+  <script src="hangar.js"></script>
+  <script src="droid.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import worker from '../sw-prototypes/squadron/worker.mjs';
+const sql=new DatabaseSync(':memory:');
+sql.exec(readFileSync(new URL('../sw-prototypes/squadron/drizzle/0000_squadron.sql',import.meta.url),'utf8'));
+const DB={prepare:s=>({bind:(...args)=>({first:()=>sql.prepare(s).get(...args),run:()=>sql.prepare(s).run(...args)})})};
+const call=(action,token,opts={},origin='https://academy.test')=>worker.fetch(new Request('https://academy.test/api/squadron',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,token,...opts})}),{DB});
+const [dad,pilot,invite,other,mission]=['a','b','c','d','e'].map(x=>x.repeat(64));
+test('single use pairing, role separation, cross-origin rejection, claim once and unlink',async()=>{
+  assert.equal((await call('invite',dad,{invite})).status,200);
+  assert.equal((await call('join',pilot,{invite})).status,200);
+  assert.equal((await call('join',other,{invite})).status,403);
+  assert.equal((await call('invite',dad,{invite})).status,403);
+  assert.equal((await call('send',pilot,{mission,packet:'x'})).status,403);
+  assert.equal((await call('send',dad,{mission,packet:'opaque'})).status,200);
+  assert.equal((await call('read',pilot,{},'https://elsewhere.test')).status,403);
+  assert.equal((await call('read',dad)).status,403);
+  assert.equal((await (await call('read',pilot)).json()).packet,'opaque');
+  assert.equal((await call('claim',pilot,{mission:other})).status,409);
+  assert.equal((await call('claim',pilot,{mission})).status,200);
+  assert.equal((await call('claim',pilot,{mission})).status,409);
+  assert.equal((await (await call('read',pilot)).json()).packet,null);
+  assert.equal((await (await call('status',dad)).json()).claimed,1);
+  await call('unlink',pilot);
+  assert.equal((await call('status',dad)).status,403);
+});
+test('expired invite is rejected and can be renewed',async()=>{
+  await call('invite',dad,{invite});
+  sql.exec('UPDATE squadron SET expires=1');
+  assert.equal((await call('join',pilot,{invite})).status,403);
+  assert.equal((await call('invite',dad,{invite:other})).status,200);
+  assert.equal((await call('join',pilot,{invite:other})).status,200);
+});

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080f15">
+  <link rel="icon" href="art/bot-gear-0.webp">
+  <title>Comms check | Droid Bay</title>
+  <style>
+    @font-face{font-family:Orbitron;src:url(vendor/orbitron.woff2);font-weight:700;font-display:swap}
+    @font-face{font-family:Rajdhani;src:url(vendor/rajdhani.woff2);font-weight:600;font-display:swap}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;color:#f3f8ff;background:#060c13;font:600 18px/1.27 Rajdhani,sans-serif}
+    body:before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,#030d1973,#070f19ef 54%,#060c13),url(art/workshop.webp) center top/cover}
+    main{width:min(100%,540px);margin:auto;padding:clamp(18px,5vh,62px) clamp(14px,5vw,28px) max(16px,env(safe-area-inset-bottom))}
+    header{display:flex;align-items:center;gap:6px}
+    .label,h1,strong{font:700 15px Orbitron,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+    .label{color:#ffd695;font-size:12px;letter-spacing:.2em}
+    h1{font-size:clamp(18px,5.3vw,28px);margin:8px 0 0}
+    img{width:25%;margin-left:auto;filter:drop-shadow(0 0 22px #78deff70)}
+    p{margin:13px 0 18px;color:#c7dbe7;text-wrap:pretty}
+    button{--ink:#8ceaff;position:relative;display:flex;align-items:center;gap:14px;text-align:left;padding:15px;width:100%;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border-radius:12px;border:1px solid #89bdd44f;background:linear-gradient(120deg,#182837ea,#0b141fea);margin-bottom:10px;overflow:hidden}
+    button:after{content:"";position:absolute;bottom:0;left:0;width:var(--progress,0%);height:3px;background:var(--ink);box-shadow:0 0 10px var(--ink)}
+    button:focus-visible,a:focus-visible{outline:2px solid #8ceaff;outline-offset:3px}
+    button[aria-pressed=true]{border-color:var(--ink);background:#132d3e}
+    button:first-of-type{--ink:#becfdf;margin-bottom:21px;background:#07111ecc;padding-block:11px}
+    button[data-clip=guardian]{--ink:#ffc17c}
+    button[data-clip=temple]{--ink:#d5b6ff}
+    strong{color:var(--ink);display:block;font-size:14px;margin-bottom:4px}
+    .disc{display:grid;place-items:center;flex:none;border-radius:50%;width:46px;height:46px;border:1px solid var(--ink);background:#07121c}
+    .disc:after{content:"";display:block;border-left:13px solid var(--ink);border-block:9px solid transparent;margin-left:4px}
+    [aria-pressed=true] .disc:after{border:0;background:var(--ink);width:14px;height:14px;margin-left:0}
+    #status{min-height:28px;text-align:center;color:#ffd695;font-size:16px}
+    a{display:block;text-align:center;padding:10px 0;color:#91e5ff;text-underline-offset:4px}
+    @media(max-width:360px){button{font-size:16px;padding:12px;gap:10px}strong{font-size:12px}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><div class="label">Droid Bay / Audio</div><h1>Comms check</h1></div>
+    <img src="art/bot-body-0.webp" alt="">
+  </header>
+  <p>Play the current sound, then try three new versions. Listen for the antenna clicking into place, three pulses and the droid’s reply.</p>
+  <button data-clip="current" aria-pressed="false"><span class="disc"></span><span><strong>Current sound</strong>What plays in Droid Bay today</span></button>
+  <button data-clip="scout" aria-pressed="false"><span class="disc"></span><span><strong>A · Scout</strong>Quick chirps and a curious whistle</span></button>
+  <button data-clip="guardian" aria-pressed="false"><span class="disc"></span><span><strong>B · Guardian</strong>A heavy latch and a low, raspy reply</span></button>
+  <button data-clip="temple" aria-pressed="false"><span class="disc"></span><span><strong>C · Temple</strong>Crystal chimes and a soft harmony</span></button>
+  <div id="status" role="status">Listening here won’t change your droid.</div>
+  <a href="./#droid">Return to Droid Bay</a>
+</main>
+<script>
+  const statusLine=document.querySelector('#status'),hint=statusLine.textContent;
+  let clip,active,frame;
+  function stop(message=hint){
+    cancelAnimationFrame(frame);
+    if(clip){clip.pause();clip.onended=clip.onerror=null;clip=null}
+    if(active){active.setAttribute('aria-pressed','false');active.style.removeProperty('--progress');active=null}
+    statusLine.textContent=message;
+  }
+  function showTime(){
+    if(!clip)return;
+    if(clip.duration)active.style.setProperty('--progress',(clip.currentTime*100/clip.duration)+'%');
+    frame=requestAnimationFrame(showTime);
+  }
+  document.querySelectorAll('button').forEach(button=>{
+    button.onclick=()=>{
+      const same=active===button;
+      stop();
+      if(same)return;
+      active=button;active.setAttribute('aria-pressed','true');
+      const player=clip=new Audio('listening/'+button.dataset.clip+'.mp3');
+      statusLine.textContent='Playing '+button.querySelector('strong').textContent+' · Tap again to stop';
+      const failed=()=>{if(player===clip)stop('Audio unavailable. Tap to retry.')};
+      player.onended=()=>stop();player.onerror=failed;
+      player.play().catch(failed);showTime();
+    };
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+  addEventListener('pagehide',()=>stop());
+</script>
+</body>
+</html>
