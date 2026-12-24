@@ -26,7 +26,10 @@ function loadHangar(storage){
   }
   const best=Number.isFinite(data?.academy?.best)&&data.academy.best>0?data.academy.best:0;
   const stars=[1,2,3].includes(data?.academy?.stars)?data.academy.stars:0;
-  return {craft,fleet,records,assigned:!!data?.assigned,academy:{best,stars}};
+  const city={stars:[1,2,3].includes(data?.city?.stars)?data.city.stars:0,
+    best:Number.isFinite(data?.city?.best)&&data.city.best>0?data.city.best:0};
+  const bond=Number.isSafeInteger(data?.bond)?clamp(data.bond,0,50):0;
+  return {craft,fleet,records,assigned:!!data?.assigned,academy:{best,stars},city,bond,gift:readStarship(data?.gift)};
 }
 const hangarData=loadHangar((()=>{try{return localStorage}catch{}})());
 function persistHangar(){
@@ -430,6 +433,10 @@ function createHangar(getBot){
   }
   function library(){
     modal('My ships');
+    if(state.gift&&state.fleet.length<24){
+      state.fleet.unshift({name:'Dad’s '+hullCatalog[state.gift.hull][0],craft:state.gift});
+      state.gift=null;persistHangar();
+    }
     if(!state.fleet.length)content.append('Your hangar is waiting. Save your first ship to keep a copy here.');
     for(const saved of state.fleet){
       const div=document.createElement('div');div.className='yard-row';content.append(div);
@@ -624,7 +631,7 @@ function createHangar(getBot){
   }
   function historyToHangar(){window.history.replaceState(null,'','#hangar')}
   function returnToDock(){
-    if(flight&&location.hash==='#academy')historyToHangar();
+    if(flight&&/^#(academy|coruscant|squadron|pair=.*)$/.test(location.hash))historyToHangar();
     flight=false;$('sortie').hidden=true;flights?.stop();yard.classList.remove('departing','flying');
     $('drydock').inert=$('dock-deck').inert=false;launchAt=null;cue();
   }

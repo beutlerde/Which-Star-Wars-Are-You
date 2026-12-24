@@ -264,6 +264,37 @@ function canyonView(canvas,craft,pilot){
   const gleam=glowMat(0xff9911),shine=glowMat(0x42ffff);
   const shade=new T.MeshBasicMaterial({map:halo,color:0x360e04,transparent:true,opacity:.74,depthWrite:false});
   const shadow=mesh(scene,new T.PlaneGeometry(16,12),shade,0,.17,0);shadow.rotation.x=-Math.PI/2;
+  const desertCount=decor.length;
+  const stoneGroup=group(canyonBend(792),10,792);
+  const fracture=new T.ShaderMaterial({
+    uniforms:{grain:{value:noise},lift:{value:0}},
+    vertexShader:`varying vec3 p;
+    void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:grain+`
+      uniform float lift; varying vec3 p;
+      void main(){
+        vec3 N=normalize(cross(dFdx(p),dFdy(p)));
+        vec2 uv=vec2(p.x+p.z*.58,p.y+p.z*.44);
+        float f=fb(uv*.63);
+        float v=fb(uv*vec2(.56,2.2)+f*.9);
+        float crack=1.-smoothstep(.008,.042,abs(f-.45));
+        float light=clamp(dot(N,normalize(vec3(.5,1.,.24)))*.56+.52,.24,1.);
+        vec3 c=mix(vec3(.39,.116,.061),vec3(1.,.71,.48),v)*(.59+.61*light);
+        c*=.92+.17*n(uv*12.);
+        c=mix(c,vec3(.124,.047,.019)+lift*vec3(.24,.97,1.12),crack*.87);
+        gl_FragColor=vec4(c,1.);
+      }`});
+  const chunks=[];
+  for(let i=0;i<7;i++){
+    const a=i*2.4,r=i?11:0;
+    const b=mesh(stoneGroup,new T.DodecahedronGeometry(i?10:14,1),fracture,r*Math.cos(a),r*.82*Math.sin(a),1+Math.sin(i)*2);
+    b.scale.x=1.24;b.rotation.set(a*.7,a,.25);
+    chunks.push([b,b.position.clone()]);
+  }
+  const corona=new T.Sprite(shine);corona.scale.setScalar(49);stoneGroup.add(corona);corona.position.z=12;
+  let city,wingmate,build;
+  const shield=mesh(scene,new T.SphereGeometry(5.6,24,16),new T.MeshBasicMaterial({
+    color:0x69ebff,wireframe:true,transparent:true,opacity:.21,depthWrite:false}),0,0,0);
   // Beacons at each checkpoint and a luminous jump corridor at the finish.
   for(let z=1050;z<=canyonLength;z+=1050){
     const p=group(canyonBend(z),0,z);decor.push(p);
@@ -347,7 +378,34 @@ function canyonView(canvas,craft,pilot){
     rig.rotation.set(s.vy*.011+warp*.64,yaw-(s.mode==='free'?0:s.vx*.005),s.bank+roll,'YXZ');
     rig.visible=!seat;
     hull.thrust(t,.35+.65*Math.min(1,heat+warp));
-    shadow.position.set(s.x-s.y*.26,.15,-s.z+s.y*.2);shadow.visible=!warp;
+    if(s.city&&!city)city=cityScene(T,scene,{group,mesh,box,lit,black,ice,orange,shine,gleam,disc});
+    if(city)city.root.visible=s.city;
+    sky.visible=!s.city;
+    scene.fog.color.set(s.city?0x7a567e:fog);
+    stoneGroup.visible=!s.city&&s.mode==='mission'&&s.z>450&&s.z<875;
+    if(stoneGroup.visible){
+      const p=s.lift,k=clamp((p-.19)/.81,0,1);
+      const rumble=reduced.matches?0:p*(1-k)*2;
+      stoneGroup.position.y=10+54*k*k*(3-2*k)+rumble*Math.sin(t*28);
+      stoneGroup.rotation.z=.18*k+.045*rumble*Math.sin(t*33);
+      chunks.forEach(([b,base],i)=>{b.position.copy(base).multiplyScalar(1+.32*k);b.position.x+=rumble*Math.sin(t*24+i)});
+      fracture.uniforms.lift.value=Math.min(1,p*2);corona.visible=p>0;
+    }
+    if(s.wing!==build){
+      if(wingmate){
+        scene.remove(wingmate.mesh);
+        wingmate.mesh.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()});
+      }
+      build=s.wing;wingmate=build?flightHull(T,build,null):null;
+      if(wingmate)scene.add(wingmate.mesh);
+    }
+    if(wingmate){
+      wingmate.mesh.position.set(s.x+9-s.vx*.05,s.y+3+Math.sin(t*1.6),-s.z-18+Math.sin(t*.72)*4);
+      wingmate.mesh.rotation.z=s.bank*.75;wingmate.thrust(t,.55);
+    }
+    shield.visible=s.protection>0&&!seat;
+    shield.position.copy(rig.position);
+    shadow.position.set(s.x-s.y*.26,.15,-s.z+s.y*.2);shadow.visible=!warp&&!s.city;
     const dist=seat?0:menu?(portrait?20:14):portrait?24:16;
     const swing=menu?(portrait?-.16:-.55):0;
     camera.position.set(s.x+Math.sin(yaw+swing)*dist,s.y+(seat?.4:menu?5.1:portrait?8:5.7)+warp*27,-s.z+Math.cos(yaw+swing)*dist);
@@ -356,8 +414,9 @@ function canyonView(canvas,craft,pilot){
     camera.rotation.set(aim+s.vy*.0026+warp*.62,yaw+swing+(menu&&!portrait?.43:0),s.bank*(seat?.45:.075),'YXZ');
     camera.fov=(portrait?73:61)+heat*8+warp*13;camera.aspect=aspect;camera.updateProjectionMatrix();
     sky.position.copy(camera.position);
-    for(const [z,p] of patches)p.visible=Math.abs(z-s.z)<840;
-    for(const p of decor)p.visible=Math.abs(p.position.z+s.z)<500;
+    if(s.city)city.draw(s,t,camera,menu);
+    for(const [z,p] of patches)p.visible=!s.city&&Math.abs(z-s.z)<840;
+    for(const [i,p] of decor.entries())p.visible=(!s.city||i>=desertCount)&&Math.abs(p.position.z+s.z)<500;
     for(const [j,p] of pickup.entries()){
       if(!p)continue;
       const o=s.course[j];

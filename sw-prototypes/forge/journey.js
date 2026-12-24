@@ -661,7 +661,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       const ctrl=$('pause-duel');
       if(ctrl)ctrl.textContent=value?'Resume':'Pause';
       if(value)speak('Paused. Take a breath. Tap Resume when you’re ready.');
-      else speak('Red means block. Let blue pass.');
+      else speak('Wait for Block. Gold is perfect. Let blue pass.');
     }
     function aim(){
       const [x,y]=trainingSites[anchor],r=rules();
@@ -672,6 +672,10 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       ];
       shot.style.left=(3+q.remote[0])/6*100+'%';shot.style.top=(3-q.remote[1])/6*100+'%';
       shot.style.setProperty('--charge',q.charge*360+'deg');
+      const label=q.decoy?'Let pass':q.charge<r.open?'Wait':q.charge<r.perfect?'Block!':'Perfect!';
+      shot.querySelector('span').textContent=label;
+      shot.classList.toggle('charging',!q.decoy&&q.charge<r.open);
+      shot.classList.toggle('perfect',!q.decoy&&q.charge>=r.perfect);
     }
     function launch(){
       let next=Math.floor(Math.random()*trainingSites.length);
@@ -680,7 +684,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       q.decoy=deck[cursor];mode='live';
       shot=hit(q.decoy?'Hold your fire':'Deflect red light',trainingSites[anchor],1.56,()=>{
         if(mode!=='live'||paused)return;
-        resolve(!q.decoy);
+        resolve(!q.decoy&&q.charge>=rules().open);
       },q.decoy?'Hold':'Block');
       shot.classList.add('incoming');shot.classList.toggle('feint',q.decoy);
       shot.onpointerdown=e=>{
@@ -690,17 +694,19 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       tone(q.decoy?820:250,q.decoy?524:415,.18,.054);
     }
     function resolve(right){
-      mode='cool';timeout=reduced.matches?260:490;
+      mode='cool';timeout=rules().rest+(right?0:250);
+      const perfect=!q.decoy&&q.charge>=rules().perfect&&right;
       const [x,y]=q.remote;shot.remove();shot=null;
       if(!q.decoy||!right)viewCanvas.style.setProperty('--angle',(-Math.atan2(2.1+y,x))+'rad');
       if(right){
         chain++;best=Math.max(best,chain);
-        const points=q.decoy?80:100+Math.floor((1-q.charge)*90)+Math.min(chain,8)*10;
+        const points=q.decoy?80:100+(perfect?140:0)+Math.min(chain,8)*10;
         score+=Math.round(points*(assisted?.65:1));
         if(!q.decoy){
           hits++;q.strike=performance.now();
           tone(94,604,.34,.119,'triangle');tone(1230,346,.38,.052);
-          if(chain>=3)speak(chain+' in a row! Keep going.');
+          if(perfect)speak('Perfect reflection! +140 bonus points.');
+          else if(chain>=3)speak(chain+' in a row! Keep going.');
         }else{
           speak('Good restraint. You let the blue light pass.');tone(440,880,.31,.061);
         }
@@ -710,7 +716,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
         if(!q.decoy)deck.push(false);
         tone(169,49,.54,.094,'triangle');
         field.classList.add('shield-hit');
-        speak(q.decoy?'Blue is friendly. Don’t tap it.':'Too slow! Tap the red circle before it fills up.');
+        speak(q.decoy?'Blue is friendly. Don’t tap it.':q.charge<rules().open?'Too early. Wait for Block!':'Too late. Tap while Block or Perfect is showing.');
         navigator.vibrate?.(35);
       }
       cursor++;
@@ -740,7 +746,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
         const progress=elapsed/rules().window;
         assisted=!assisted;elapsed=progress*rules().window;
         slow.textContent=assisted?'Full speed':'Slow mode';
-        speak(assisted?'Longer blocks and slower travel. You’ll get fewer points.':'Full speed. Tap red. Wait on blue.');
+        speak(assisted?'Longer blocks and slower travel. You’ll get fewer points.':'Wait for Block. Let blue pass.');
       });
     }
     function start(){
@@ -750,7 +756,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       const r=rules();
       deck=Array(r.blocks).fill(false);
       for(let i=0;i<r.decoys;i++)deck.splice(1+Math.floor(Math.random()*(deck.length-1)),0,true);
-      hud();speak(r.decoys?'Tap red to block. Don’t touch blue.':'Tap the red target before its ring fills up!');
+      hud();speak('Wait for Block. Gold earns a bonus. Let blue pass.');
       secondary('Pause',()=>pause(!paused)).id='pause-duel';slowControl();
       launch();gameLoop(tick);
     }
@@ -765,7 +771,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       if(wave<2){
         const cleared=wave+1;wave++;pointsAtStart=score;
         $('objective').textContent='Wave '+cleared+' clear';
-        speak(wave===1?'Here come blue decoys. Let them pass. Only tap red.':'More blue decoys ahead. Watch for faster turns and shorter blocks!');
+        speak(wave===1?'Blue is friendly. Wait for Block on red.':'More blue decoys ahead. Watch for faster turns and shorter blocks!');
         primary('Start wave '+(wave+1),start);slowControl();
       }else{
         $('objective').textContent='Saber lesson clear';
@@ -780,9 +786,9 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     }
     hint=()=>{
       if(mode==='live'&&!paused)pause(true);
-      speak('Block red before its ring fills. Let blue pass. Lose all shields and retry the wave. Slow mode gives you more time.');
+      speak('Wait through amber. Tap Block or Perfect. Let blue pass. Slow mode gives you more time.');
     };
-    hud();speak('Three waves. Tap red before the ring fills. Let blue pass. Best score '+record+'.');
+    hud();speak('Wait for Block, then tap. Gold gives bonus points. Let blue pass. Best score '+record+'.');
     primary('Start wave 1',start);slowControl();
   }
   function oath(){

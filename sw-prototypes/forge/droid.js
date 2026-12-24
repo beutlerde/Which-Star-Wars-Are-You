@@ -635,7 +635,7 @@
   $('practice').onclick=()=>{location.hash=pendingLesson(bot.memory)||'training'};
   const yard=createHangar(()=>bot);
   function room(){
-    const academy=location.hash==='#academy';
+    const academy=/^#(academy|coruscant|squadron|pair=.*)$/.test(location.hash);
     const route=academy?'hangar':familyMessage.route(location.hash.slice(1))||'ceremony';
     stopSignal();
     for(const dlg of [restoreDialog,$('bot-paint'),$('hangar-list')])if(dlg.open)dlg.close();

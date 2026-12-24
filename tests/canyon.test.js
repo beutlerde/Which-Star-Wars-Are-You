@@ -7,7 +7,7 @@ const code=['starcraft.js','canyon.js'].map(name=>readFileSync(resolve(__dirname
 const {newStarship,canyonRun,canyonBend,canyonLength,academyReward,academyStats}=vm.runInNewContext(code+
   '\n({newStarship,canyonRun,canyonBend,canyonLength,academyReward,academyStats})',{clamp:(v,a,b)=>Math.min(b,Math.max(a,v))});
 const fly=(run,seconds,input={})=>{
-  for(let j=0;j<seconds*90;j++)run.advance(1/90,{x:0,y:0,...input});
+  for(let j=0;j<seconds*90;j++)run.advance(1/90,{x:0,y:0,force:true,...input});
 };
 test('steering moves the model, releasing levels it, and boost consumes a finite charge',()=>{
   const run=canyonRun(newStarship(0)),{s}=run;
@@ -58,7 +58,7 @@ test('a straight line is insufficient, but every hull can complete the canyon wi
         const distance=Math.abs(z-p.z);
         if(distance<132)x+=Math.min(24,(132-distance)*.26);
       }
-      run.advance(1/90,{x:Math.max(-1,Math.min(1,(x-s.x)*.17)),y:(21-s.y)*.16,fire:true});
+      run.advance(1/90,{x:Math.max(-1,Math.min(1,(x-s.x)*.17)),y:(21-s.y)*.16,fire:true,force:true});
     }
     assert.equal(s.status,'escape','hull '+hull+' at '+s.z);
     assert.ok(s.z>=canyonLength);
@@ -77,4 +77,28 @@ test('the first finish, repeat wins, stars and rare part bonuses are distinct',(
   assert.deepEqual({...academyReward(s,true)},{stars:3,xp:100,credits:81});
   s.hits=1;s.craft.special=13;
   assert.deepEqual({...academyReward(s,false)},{stars:2,xp:50,credits:51});
+});
+test('the boulder slows the ship, requires a sustained lift and pays only once',()=>{
+  const r=canyonRun(newStarship(0)),{s}=r;
+  s.z=682;s.x=canyonBend(682);
+  for(let j=0;j<630;j++)r.advance(1/90,{x:0,y:0});
+  assert.equal(s.action,'lift');assert.equal(s.lift,0);assert.ok(s.z<=735);
+  fly(r,1);assert.ok(s.force&&s.lift<.5);
+  const before=s.credits;fly(r,1.5);
+  assert.equal(s.lift,1);assert.equal(s.credits,before+5);
+  assert.equal(s.action,'');fly(r,.05);assert.equal(s.credits,before+5);
+});
+test('the droid recharges, grants a scan, and one reflection counts exactly once',()=>{
+  const r=canyonRun(newStarship(3),'mission',false,()=>{},'city',7),{s}=r;
+  s.shield--;r.partner();assert.equal(s.shield,s.stats.shields);
+  assert.ok(s.scan>0&&s.ability<13);
+  s.shield--;r.partner();assert.equal(s.shield,s.stats.shields-1);
+  fly(r,9.1);assert.ok(s.bolt);r.power();assert.equal(s.locks,0);
+  s.bolt.time=.4;r.power();r.power();assert.equal(s.locks,1);assert.equal(s.deflects,1);
+});
+test('Coruscant requires tags before escaping and retry preserves progress',()=>{
+  const r=canyonRun(newStarship(3),'mission',false,()=>{},'city'),{s}=r;
+  s.z=6298;s.x=canyonBend(s.z);s.locks=4;
+  fly(r,1);assert.equal(s.status,'lost');r.resume();assert.equal(s.z,5250);assert.equal(s.locks,4);
+  s.locks=5;s.z=6298;s.x=canyonBend(s.z);fly(r,1);assert.equal(s.status,'escape');
 });

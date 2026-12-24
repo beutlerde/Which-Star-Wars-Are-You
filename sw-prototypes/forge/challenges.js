@@ -31,9 +31,12 @@ function echoPattern(round){
 const maxTrainingTier=19;
 function practiceRules(tier,wave,assisted){
   const difficulty=tier*.72+wave;
-  const reaction=650+(1500-315*wave)*Math.pow(.89,tier);
+  const reaction=735+(1040-235*wave)*Math.pow(.868,tier);
   return {
-    blocks:4+wave+Math.min(tier,3),
+    blocks:5+wave+Math.min(tier,4),
+    open:assisted?.09:Math.min(.53,.18+.078*wave+.014*tier),
+    perfect:assisted?.56:Math.min(.82,.67+.036*wave+.006*tier),
+    rest:Math.max(145,405-tier*11-wave*59),
     window:reaction*(assisted?1.65:1),
     speed:1.6+difficulty*.47,
     drift:Math.min(.77,.15+difficulty*.17)*(assisted?.4:1),

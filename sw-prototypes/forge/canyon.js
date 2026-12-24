@@ -54,21 +54,76 @@ function academyReward(run,first){
     xp:(first?100:50)+(bonus==='speed'?10:0),
     credits:(first?50:15)+run.credits+(bonus==='salvage'?5:0)};
 }
-function canyonRun(craft,mode='mission',assist=false,emit=()=>{}){
+function canyonRun(craft,mode='mission',assist=false,emit=()=>{},world='desert',bond=0){
   const stats=academyStats(craft),free=mode==='free',course=canyonCourse();
-  const s={craft,mode,stats,course,assist,x:0,y:13,z:0,yaw:0,vx:0,vy:0,bank:0,roll:0,
+  const city=world==='city';
+  if(city){
+    for(const o of course)if(!['credit','repair'].includes(o.type))o.done=true;
+  }
+  const s={craft,city,mode,stats,course,assist,x:0,y:13,z:0,yaw:0,vx:0,vy:0,bank:0,roll:0,
     speed:0,elapsed:0,credits:0,boost:1,boosting:false,rolling:0,cooldown:0,
     immunity:0,shield:stats.shields,hits:0,fire:0,checkpoint:0,status:'flying',bolts:[]};
   let direction=1,empty=false;
+  const phase=mode==='race'?0:Math.random()*6.28;
+  const traffic=Array.from({length:42},(_,j)=>({z:260+136*j,y:7+(j*13)%26,phase:phase+j*2.64,side:j%2?1:-1,x:0}));
+  Object.assign(s,{traffic,quarry:{x:0,y:16,z:78},locks:0,scan:0,protection:0,ability:0,bond,
+    lift:0,force:false,reflection:0,bolt:null,deflects:0,action:'',boosts:0});
+  let attack=9,tagCooldown=0;
+  function partner(){
+    if(s.ability>0||s.status!=='flying')return;
+    s.ability=Math.max(7,13-bond*.6);s.scan=6;s.protection=3.5;
+    if(s.shield<stats.shields)s.shield++;
+    s.boost=1;s.boosts++;emit('scan');
+  }
+  function power(){
+    if(s.action!=='deflect'||!s.bolt)return;
+    if(s.bolt.time>.52){emit('early');return}
+    s.bolt=null;s.deflects++;s.reflection=.45;
+    s.locks=Math.min(5,s.locks+1);s.credits+=2;emit('parry');
+  }
+  function encounter(dt,i){
+    for(const key of ['scan','protection','ability','reflection'])s[key]=Math.max(0,s[key]-dt);
+    if(free&&!city)return;
+    if(!city){
+      if(mode==='mission'&&s.z>680&&s.z<810&&s.lift<1){
+        if(!s.force)emit('force');
+        s.force=true;s.action='lift';
+        s.lift=clamp(s.lift+dt*(i.force?.42:-.075),0,1);
+        if(s.lift>=1){s.action='';s.force=false;s.credits+=5;emit('lifted')}
+      }
+      return;
+    }
+    const q=s.quarry;
+    q.z=s.z+60+10*Math.sin(.84*s.elapsed);
+    q.x=canyonBend(q.z)+18*Math.sin(.83*s.elapsed+phase);
+    q.y=17+8*Math.sin(.71*s.elapsed+phase);
+    for(const o of traffic)o.x=canyonBend(o.z)+o.side*68*Math.sin(.88*s.elapsed+o.phase);
+    if(free)return;
+    if(s.locks===5){s.bolt=null;s.action='';return}
+    attack-=dt;
+    if(attack<=0&&!s.bolt){
+      const delay=(assist?4:2.8)-s.z/6900;
+      s.bolt={time:delay,delay,x:q.x,y:q.y,z:q.z};
+      attack=9-Math.floor(s.z/1800);s.action='deflect';emit('incoming');
+    }
+    if(s.bolt){
+      s.bolt.time-=dt;
+      if(s.bolt.time<=0){s.bolt=null;s.action='';hurt()}
+    }else s.action='';
+    tagCooldown=Math.max(0,tagCooldown-dt);
+    if(i.fire&&tagCooldown<=0&&Math.hypot(s.x-q.x,s.y-q.y)<(s.scan>0?48:14)){
+      s.locks++;tagCooldown=12;emit('tag');
+    }
+  }
   function hurt(){
-    if(free||s.immunity>0||s.rolling>0)return;
+    if(free||s.protection>0||s.immunity>0||s.rolling>0)return;
     s.shield--;s.hits++;s.immunity=2.5;emit('hit');
     if(!s.shield)s.status='down';
   }
   function resume(){
-    if(s.status!=='down')return;
+    if(s.status!=='down'&&s.status!=='lost')return;
     s.z=s.checkpoint;s.x=canyonBend(s.z);s.y=canyonAltitude(s.z);s.vx=s.vy=s.bank=s.speed=0;
-    s.bolts=[];s.immunity=3;s.shield=stats.shields;s.status='flying';s.elapsed+=5;
+    s.bolt=null;s.action='';s.force=false;s.bolts=[];s.immunity=3;s.shield=stats.shields;s.status='flying';s.elapsed+=5;
   }
   function steer(dt,i){
     const damp=1-Math.exp(-dt*6*stats.turn);
@@ -89,7 +144,7 @@ function canyonRun(craft,mode='mission',assist=false,emit=()=>{}){
     s.boost=clamp(s.boost+dt*(boosting?-.32:stats.recharge),0,1);
     if(!s.boost)empty=true;
     const speed=stats.speed*(s.assist?.72:1)*(boosting?stats.boost:1);
-    s.speed+=(speed-s.speed)*(1-Math.exp(-dt*3));
+    s.speed+=((s.force?Math.max(0,(735-s.z)*.3):speed)-s.speed)*(1-Math.exp(-dt*3));
     if(free){
       s.yaw+=s.vx*.033*dt;
       s.x+=Math.sin(s.yaw)*s.speed*dt;s.z+=Math.cos(s.yaw)*s.speed*dt;
@@ -99,6 +154,11 @@ function canyonRun(craft,mode='mission',assist=false,emit=()=>{}){
       }
     }else{
       s.x+=s.vx*dt;s.z+=s.speed*dt;
+      if(s.force){
+        s.z=Math.min(735,s.z);
+        s.x+=(canyonBend(792)-s.x)*dt*3;
+        s.y+=(13-s.y)*dt*3;
+      }
       // Guide the final jump into the centre of the hyperspace corridor.
       if(s.z>6070){
         const k=1-Math.exp(-dt*.018*(s.z-6070));
@@ -110,9 +170,17 @@ function canyonRun(craft,mode='mission',assist=false,emit=()=>{}){
         hurt();s.x=canyonBend(s.z)+Math.sign(off)*(limit-2);s.vx=-Math.sign(off)*9;
       }
     }
-    s.y=clamp(s.y+s.vy*dt,4,free?116:26+Math.max(0,s.z-5760)*.1);
+    s.y=clamp(s.y+s.vy*dt,4,free?116:(city?45:26)+Math.max(0,s.z-5760)*.1);
     // In sightseeing mode the ship rises over the rim instead of hitting an invisible wall.
-    if(free){
+    if(free&&city){
+      const diff=s.x-canyonBend(s.z),border=canyonWidth(s.z)-5;
+      if(Math.abs(diff)>border){
+        s.x=canyonBend(s.z)+Math.sign(diff)*(border-1);
+        s.yaw=Math.atan2(-Math.sign(diff)*.85,Math.cos(s.yaw));
+      }
+      s.y=Math.min(47,s.y);
+    }
+    if(free&&!city){
       const edge=Math.abs(s.x-canyonBend(s.z))-canyonWidth(s.z);
       s.y=Math.max(s.y,clamp((edge+42)*2.1,0,94));
     }
@@ -129,6 +197,9 @@ function canyonRun(craft,mode='mission',assist=false,emit=()=>{}){
         const side=Math.hypot(x*forwardZ-z*forwardX,o.y-s.y);
         if(d>0&&d<205&&side<Math.min(40,10+d*.22)&&d<best){target=o;best=d}
       }
+      if(city&&!free&&s.locks<5&&Math.hypot(s.x-s.quarry.x,s.y-s.quarry.y)<(s.scan?48:14)){
+        target=s.quarry;best=target.z-s.z;
+      }
       const length=target?best:180;
       const speed=216;
       s.bolts.push({x:s.x,y:s.y,z:s.z,dx:target?(target.x-s.x)/length:forwardX,
@@ -138,7 +209,7 @@ function canyonRun(craft,mode='mission',assist=false,emit=()=>{}){
     }
     for(const b of s.bolts){
       const d=dt*b.speed;b.x+=b.dx*d;b.z+=b.dz*d;b.y+=b.dy*d;b.left-=d;
-      if(b.left<=2&&b.target&&!b.target.done){
+      if(b.left<=2&&b.target&&b.target.type==='cache'&&!b.target.done){
         b.target.done=true;s.credits+=3;emit('blast',b.target);
       }
     }
@@ -147,13 +218,16 @@ function canyonRun(craft,mode='mission',assist=false,emit=()=>{}){
   function advance(dt,input){
     if(s.status!=='flying')return;
     s.elapsed+=dt;s.immunity=Math.max(0,s.immunity-dt);
-    steer(dt,input);shoot(dt,input);
+    encounter(dt,input);steer(dt,input);shoot(dt,input);
+    if(city&&!free){
+      for(const o of traffic)if(Math.abs(s.z-o.z)<4&&Math.abs(s.x-o.x)<7&&Math.abs(s.y-o.y)<3)hurt();
+    }
     for(const o of course){
       const z=Math.abs(s.z-o.z);
       if(o.done||z>o.d+stats.magnet)continue;
       const x=Math.abs(s.x-o.x),y=s.y-o.y;
       if(o.type==='credit'||o.type==='repair'){
-        if(Math.hypot(x,y,z)>stats.magnet)continue;
+        if(Math.hypot(x,y,z)>(s.scan>0?22:stats.magnet))continue;
         o.done=true;
         if(o.type==='credit'){s.credits++;s.boost=Math.min(1,s.boost+.075)}
         else s.shield=Math.min(stats.shields,s.shield+1);
@@ -171,8 +245,11 @@ function canyonRun(craft,mode='mission',assist=false,emit=()=>{}){
     }
     if(!free&&s.status==='flying'){
       if(s.z>=s.checkpoint+1050&&s.z<canyonLength){s.checkpoint+=1050;emit('checkpoint')}
-      if(s.z>=canyonLength)s.status='escape';
+      if(s.z>=canyonLength){
+        if(city&&s.locks<5){s.status='lost';s.checkpoint=5250}
+        else s.status='escape';
+      }
     }
   }
-  return {s,advance,resume};
+  return {s,advance,resume,partner,power};
 }

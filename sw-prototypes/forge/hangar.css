@@ -302,3 +302,45 @@
   #sortie[data-academy=home] #flight-top{justify-content:flex-end}
   #sortie[data-academy=home] #flight-panel h2{font-size:23px}
 }
+#squad-entry{display:none}
+#sortie[data-academy=home] #squad-entry{display:flex;margin-left:auto;color:#ffe1a2;order:3}
+#sortie[data-academy=home] #squad-entry.waiting{box-shadow:0 0 22px #ffd256;border-color:#ffd256}
+#squad-link{width:min(92%,460px);padding:20px;max-height:90dvh;overflow-y:auto}
+#squad-body{display:grid;gap:13px;padding:10px 0}
+#squad-body :is(p,h3,blockquote){margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#squad-body blockquote{border-left:3px solid var(--ice);padding-left:12px;color:#c7efff}
+#squad-body label{color:var(--ice);display:grid;gap:5px}
+#squad-body :is(audio,input,textarea,select){width:100%;min-width:0;font:inherit}
+#squad-body :is(select,input,textarea){padding:10px;border:1px solid #7394a9;border-radius:7px;background:#101b2a;color:white}
+#squad-body textarea{height:85px}
+#squad-body img{width:155px;justify-self:center}
+#squad-error{color:#ffd88f;margin:0}
+#flight-panel .world-toggle{display:flex;gap:8px}
+#flight-panel .world-toggle button{flex:1;font-size:16px;padding:0;height:36px;background:#081725c9}
+#flight-panel .world-toggle [aria-pressed=true]{background:#0b3547ed}
+#sortie[data-academy=home] #flight-panel>small{display:none}
+#academy-hud #copilot{position:absolute;top:calc(64px + env(safe-area-inset-top));left:max(15px,env(safe-area-inset-left));border-radius:13px;display:grid;grid-template-columns:56px auto;align-items:center;text-align:left;gap:0 4px;padding:4px 11px 4px 3px;font-size:16px;line-height:1.05}
+#copilot img{grid-row:span 2;width:55px;height:55px;object-fit:contain;filter:drop-shadow(0 0 7px #38deff9e)}
+#copilot span{color:var(--ice);font-size:15px;align-self:start}
+#copilot strong{align-self:end;max-width:84px;text-overflow:ellipsis;overflow:hidden}
+#academy-hud #copilot.ready{box-shadow:0 0 14px #72f4ff9c;border-color:var(--ice)}
+#academy-hud #copilot.scanning{background:#064358;border-color:#ffdb8d}
+@media(prefers-reduced-motion:no-preference){
+  #copilot.ready img{animation:droidBob 2.5s ease-in-out infinite}
+  #copilot.scanning img{animation:droidBob .5s ease-in-out infinite}
+  @keyframes droidBob{50%{transform:translateY(-3px) rotate(7deg)}}
+}
+#academy-hud #power-move{position:absolute;bottom:calc(var(--edge) + 56px);left:50%;transform:translateX(-50%);border-radius:16px;padding:0 18px;font:700 14px Orbitron;height:48px;background:linear-gradient(90deg,#af5739 var(--amount),#151f33 var(--amount))}
+#academy-hud #power-move.ready{background:linear-gradient(90deg,#177b74 var(--amount),#073244 var(--amount));border-color:#95ffe0;box-shadow:0 0 20px #50ffcb7e}
+@media(max-width:640px){
+  #academy-hud #copilot{padding:5px;grid-template-columns:1fr;justify-items:center;min-width:75px;font-size:14px}
+  #copilot img{width:48px;height:48px}
+  #copilot span{font-size:13px}
+  #academy-hud #power-move{bottom:calc(var(--edge) + 211px)}
+  #comlink{left:auto;right:9px;max-width:calc(100% - 121px);transform:none;font-size:15px}
+}
+@media(max-height:380px) and (orientation:landscape){
+  #sortie[data-academy=home] #flight-top{left:53%}
+  #sortie[data-academy=home] #flight-top button{padding:0 9px;font-size:14px}
+}
+@media(min-width:641px) and (max-width:850px){#comlink{max-width:42%}}

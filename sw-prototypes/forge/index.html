@@ -220,6 +220,7 @@
       </div>
       <div id="flight-top">
         <button class="outline" id="back-dock">Hangar</button>
+        <button class="outline" id="squad-entry">Dad’s Squadron</button>
         <div id="flight-stats" aria-live="polite"></div>
         <button class="outline" id="flight-pause">Pause</button>
       </div>
@@ -231,6 +232,8 @@
           <button id="hold-flight" class="round" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
         </div>
         <div id="comlink" role="status"><img alt=""><span></span></div>
+        <button id="copilot"><img alt=""><strong></strong><span></span></button>
+        <button id="power-move" hidden></button>
         <div id="stick"><i></i><b>STEER</b></div>
         <button id="barrel" data-control="roll"><span data-icon="revert"></span>Roll</button>
         <button id="burn" data-control="boost"><span data-icon="bolt"></span>Boost</button>
@@ -242,6 +245,10 @@
       <button id="fire-ship" class="primary" hidden>Fire</button>
     </section>
   </main>
+  <dialog id="squad-link" aria-labelledby="squad-title">
+    <div class="dialog-heading"><h2 id="squad-title">Dad’s Squadron</h2><button class="round" id="squad-close" data-icon="close" aria-label="Close"></button></div>
+    <div id="squad-body"></div><p id="squad-error" role="status"></p>
+  </dialog>
   <dialog id="yard-modal" aria-labelledby="yard-heading">
     <div class="dialog-heading"><h2 id="yard-heading"></h2><button id="close-yard" aria-label="Close" class="round" data-icon="close"></button></div>
     <div id="yard-content"></div>
@@ -422,6 +429,8 @@
   <script src="journey.js"></script>
   <script src="starcraft.js"></script>
   <script src="canyon.js"></script>
+  <script src="squadron.js"></script>
+  <script src="coruscant.js"></script>
   <script src="canyon-view.js"></script>
   <script src="academy-flight.js"></script>
   <script src="flight.js"></script>

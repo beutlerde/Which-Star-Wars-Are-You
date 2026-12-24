@@ -1140,3 +1140,6 @@ header h1{white-space:nowrap}
   #identity input{max-width:23vw}
   #identity{gap:7px}
 }
+.incoming.charging{--attack:#ffae38}
+.incoming.perfect{--attack:#ffe16b;box-shadow:0 0 16px #ffee6b9e}
+.incoming.perfect>span,.incoming.charging>span{color:var(--attack);background:#17120b}
