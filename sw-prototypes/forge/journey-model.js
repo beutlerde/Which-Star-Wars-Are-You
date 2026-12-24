@@ -171,10 +171,11 @@ function createJourneyStage(canvas){
       }
     }
     const moon=mesh(system,new T.IcosahedronGeometry(.235,3),0x958b87);
-    const custom=!arrival&&state.custom?assembleStarship(T,state.custom,null,true):null;
+    const design=state.custom||newStarship(state.ship);
+    const custom=!arrival?assembleStarship(T,design,null,true):null;
     const craft=arrival?group(root):custom?.ship||buildShip(T,state.ship,flare);
     if(custom){
-      const glow=shipColors(state.custom)[3];
+      const glow=shipColors(design)[3];
       for(const [engine,x,y,z,r] of custom.motors)flare(engine,glow,x,y,z,r*3,.88);
     }
     root.add(craft);
@@ -208,10 +209,10 @@ function createJourneyStage(canvas){
       // the atmosphere with the pilot on landing.
       const fly=state.flight,phase=t*.42,side=Math.sin(phase-1.06);
       const id=state.custom?.hull??state.ship;
-      const facing=id===2?-1.145:id===3?-.352:-.581;
+      const facing=shipPose(id).yaw;
       craft.position.set((Math.min(4.3,cam.right-1.23)*side)*(1-fly)+fly*1.27,
         (-1.653-.271*Math.cos(phase*2))*(1-fly)+.79*fly,4.8);
-      craft.rotation.set(.46+.173*Math.sin(phase*1.5),facing+.37*Math.sin(phase)+fly*2.15,
+      craft.rotation.set(shipPose(id).pitch+.123*Math.sin(phase*1.5),facing+.37*Math.sin(phase)+fly*2.15,
         .085-.179*Math.cos(phase*2)+.316*fly,'ZXY');
       craft.scale.setScalar((.475+.038*Math.sin(phase*2))*(1-fly*fly));
       system.scale.setScalar(1+state.flight**3*6);

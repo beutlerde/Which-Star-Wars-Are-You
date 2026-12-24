@@ -7,10 +7,10 @@ const vm = require('node:vm');
 const root = resolve(__dirname, '../sw-prototypes/forge');
 const code = ['catalog.js', 'rewards.js', 'journey.js', 'challenges.js', 'ships.js', 'droid-model.js', 'model.js', 'starcraft.js', 'flight.js', 'hangar.js'].map(file => readFileSync(resolve(root, file), 'utf8')).join('\n');
 const { journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
-  hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
+  rareParts, earnedPart, compatiblePart, buyPart, flightPayout, partList, hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
   droidDesign, droidEdits, factoryDesign, pendingLesson, forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts } = vm.runInNewContext(
   code + `\n({ journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
-  hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
+  rareParts, earnedPart, compatiblePart, buyPart, flightPayout, partList, hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
   droidDesign, droidEdits, factoryDesign, pendingLesson, forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts })`,
   { asset: path => path }
 );
@@ -390,4 +390,63 @@ test('each hangar part has six different shapes even without paint or lighting',
     }
   }
   keys.forEach(key => assert.equal(shapes[key].size, 6, key));
+});
+
+test('rare purchases charge once, survive reload and roll back on storage failure', () => {
+  let data;
+  const store = { getItem: () => data, setItem: (_, json) => { data = json; } };
+  const account = makeJourneyProfile(store);
+  assert.equal(buyPart(account, 5), false);
+  account.award(100, 120);
+  assert.equal(buyPart(account, 4), false);
+  assert.equal(buyPart(account, 5), true);
+  const restored = makeJourneyProfile(store);
+  assert.equal(earnedPart(restored.profile, [], 5), true);
+  assert.equal(buyPart(restored, 5), false);
+  assert.equal(restored.profile.credits, 75);
+  store.setItem = () => { throw Error('quota'); };
+  assert.equal(buyPart(restored, 6), false);
+  assert.equal(restored.profile.credits, 75);
+  assert.deepEqual(Array.from(restored.profile.shipParts), [5]);
+});
+
+test('every mission has a first-win part and its bonus respects ship compatibility', () => {
+  const account = makeJourneyProfile(null);
+  const records = flightLessons.map(() => 0);
+  flightLessons.forEach((_, i) => {
+    const id = rareParts.findIndex(item => item?.mission === i);
+    assert.ok(id > 0);
+    assert.equal(earnedPart(account.profile, records, id), false);
+    records[i] = 1;
+    assert.equal(earnedPart(account.profile, records, id), true);
+  });
+  assert.equal(compatiblePart(4, 1), true);
+  assert.equal(shipPart({...newStarship(1), special: 4}, 'hull', 3).special, 0);
+  assert.equal(readStarship({...newStarship(2), special: 5}).special, 0);
+  assert.equal(shipPart({...newStarship(1), special: 14}, 'hull', 3).special, 14);
+  assert.deepEqual({...flightPayout(1, 0)}, {xp:25, credits:15, extra:0});
+  assert.deepEqual({...flightPayout(1, 5)}, {xp:35, credits:15, extra:0});
+  assert.deepEqual({...flightPayout(1, 6)}, {xp:25, credits:20, extra:0});
+  assert.deepEqual({...flightPayout(1, 10)}, {xp:25, credits:15, extra:1});
+});
+
+test('each flagship choice has artwork and all 14 rare fittings render', () => {
+  const T = vm.runInNewContext(readFileSync(resolve(root, 'vendor/three.min.js'), 'utf8') + '\n;THREE');
+  for (const hull of [1, 2, 3]) {
+    for (const key of ['wings','engine','cockpit']) {
+      const list = partList(newStarship(hull), key);
+      assert.equal(new Set(list).size, 6);
+      list.forEach((_, i) => assert.ok(statSync(resolve(root, 'art/kit'+hull+'-'+key+i+'.webp')).size > 0));
+    }
+  }
+  assert.equal(rareParts.length - 1, 14);
+  rareParts.forEach((item, special) => {
+    if (!item) return;
+    assert.ok(statSync(resolve(root, 'art/special'+special+'.webp')).size > 0);
+    assert.ok(statSync(resolve(root, 'art/close-special'+special+'.webp')).size > 0);
+    const model = assembleStarship(T, {...newStarship(Math.max(0, item.hull)), special}, null, true);
+    model.animate(1, 'special', .52, 0, 0);
+    const bounds = new T.Box3().setFromObject(model.ship, true);
+    assert.ok(bounds.getSize(new T.Vector3()).toArray().every(n => n > 0 && Number.isFinite(n)), item.name);
+  });
 });

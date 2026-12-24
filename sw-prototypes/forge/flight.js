@@ -12,7 +12,14 @@ function flightRules(index,wins,assisted=false,shield=false){
     interval:(index===1?1.96:2.18)*(1-.044*(rank-1))*(assisted?1.48:1),
     aim:(assisted?.191:.14)-.003*(rank-1),hold:3.2+rank*.29};
 }
-function createFlight(getBot,leave){
+function flightPayout(rank,id){
+  const bonus=rareParts[id]?.bonus;
+  return {xp:20+rank*5+(bonus==='speed'?10:0),credits:10+rank*5+(bonus==='salvage'?5:0),extra:bonus==='shield'?1:0};
+}
+function createFlight(getBot,leave,showRare){
+  const tour=$('tour-ship'),rooms=new Image();
+  rooms.src=asset('art/boarding.webp');
+  let reward=0;
   const canvas=$('spaceflight'),ctx=canvas.getContext('2d'),panel=$('flight-panel'),stats=$('flight-stats'),cue=$('flight-cue');
   const pause=$('flight-pause'),fire=$('fire-ship'),keys=new Set(),pi=Math.PI,stars=[];
   const ship=()=>hangarData.craft;
@@ -22,7 +29,7 @@ function createFlight(getBot,leave){
   sky.src=asset('art/deep-space.webp');freighter.src=asset('art/yard-hull9.webp');
   for(let i=0;i<210;i++)stars.push([Math.random()*2*pi,Math.random(),Math.random()]);
   function stop(){
-    mode='off';deck.hidden=true;cancelAnimationFrame(frame);frame=0;held=false;keys.clear();
+    mode='off';tour.hidden=deck.hidden=true;cancelAnimationFrame(frame);frame=0;held=false;keys.clear();
   }
   function open(inside,portrait){
     stop();pilot=getBot();planet.src=asset('art/world-'+pilot.world+'.webp');buddy.src=portrait||asset('art/bot-body-'+pilot.body+'.webp');
@@ -46,13 +53,13 @@ function createFlight(getBot,leave){
     b.onclick=run;parent.append(b);return b;
   }
   function interior(){
-    mode='cabin';deck.hidden=false;project(1);
+    mode='cabin';deck.hidden=false;tour.hidden=ship().hull>3;project(tour.hidden?1:3);
     deck.children[1].textContent=ship().crew?'Crew':'Kyber';
     panel.hidden=true;pause.hidden=true;cue.textContent='';
-    stats.textContent=shipParts.cockpit[ship().cockpit]+' canopy';fire.textContent='Flight school';fire.hidden=false;
+    fire.textContent='Flight school';fire.hidden=false;
   }
   function choose(){
-    mode='select';deck.hidden=true;jump=0;
+    mode='select';tour.hidden=deck.hidden=true;jump=0;
     title('Flight school',hullCatalog[ship().hull][0],(pilot.pilot||'Captain')+', pick a mission.'+(ship().crew?' '+pilot.name+' is on board.':''));
     const grid=document.createElement('div');grid.className='courses';panel.append(grid);
     flightLessons.forEach(([name],i)=>{
@@ -64,8 +71,13 @@ function createFlight(getBot,leave){
   function brief(i){
     lesson=i;mode='brief';const firing=i===3||i===4;
     rule=flightRules(i,hangarData.records[i],assisted,ship().guns===5);
+    rule.shields+=flightPayout(rule.rank,ship().special).extra;
+    const prize=rareParts.find(item=>item?.mission===i);
+    const fitted=rareParts[ship().special];
     const goal=i===5?'Stay locked for '+rule.hold.toFixed(1)+' seconds.':'Clear '+rule.count+' targets with '+rule.shields+' shields.';
-    title('Rank '+rule.rank,flightLessons[i][0],flightLessons[i][1]+' '+goal);
+    title('Rank '+rule.rank,flightLessons[i][0],flightLessons[i][1]+' '+goal+
+      (fitted?' '+fitted.name+' · '+rareBenefits[fitted.bonus]+'.':'')+
+      (prize&&!hangarData.records[i]?' First win earns '+prize.name+'.':''));
     const instruction=document.createElement('div');instruction.textContent=(firing?'Tap a target or drag to aim and fire.':'Drag anywhere to steer.')+' Arrow keys'+(firing?' and Space':'')+' work too.';
     panel.append(instruction);
     button('Start flight',start,true);
@@ -99,15 +111,18 @@ function createFlight(getBot,leave){
       title('Shields depleted','Try again',laps+' of '+rule.count+' clear. '+(assisted?'Watch the center of each target.':'Try Slow mode for more time.'));
       button('Retry flight',start,true);button('Flight settings',()=>brief(lesson));button('Missions',choose);return;
     }
-    const xp=20+rule.rank*5,credits=10+rule.rank*5;
+    const {xp,credits}=flightPayout(rule.rank,ship().special);
+    reward=hangarData.records[lesson]?0:rareParts.findIndex(item=>item?.mission===lesson);
     hangarData.records[lesson]=Math.min(99,hangarData.records[lesson]+1);
     journeyAccount.award(xp,credits);persistHangar();
     sounds.sample('launch',.47,1.21);
   }
   function debrief(){
     mode='done';
+    const {xp,credits}=flightPayout(rule.rank,ship().special);
     title('Rank '+rule.rank+' complete',lesson===5?'Touchdown':'Jump complete',
-      flightLessons[lesson][0]+'  ·  +'+(20+rule.rank*5)+' XP  ·  +'+(10+rule.rank*5)+' Imperial Credits');
+      flightLessons[lesson][0]+'  ·  +'+xp+' XP  ·  +'+credits+' Imperial Credits');
+    if(reward>0)button('New · '+rareParts[reward].name,()=>showRare(reward));
     button('Next mission',()=>brief((lesson+1)%flightLessons.length),true);
     button('Fly again',()=>brief(lesson));button('All missions',choose);
   }
@@ -271,6 +286,8 @@ function createFlight(getBot,leave){
   const deck=$('bridge-controls');
   let display=0,signal=0,jump=0,shipName;
   function project(i){
+    stats.textContent=i===3?hullCatalog[ship().hull][0]:partList(ship(),'cockpit')[ship().cockpit];
+    tour.textContent=i===3?'Controls':'Cabin';
     display=i;signal=0;jump=i===2?2.6:0;
     [...deck.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
   }
@@ -279,6 +296,7 @@ function createFlight(getBot,leave){
     project(i);sounds.sample(i===2?'launch':i===1&&ship().crew?'talk':'lock',.28,i===0?1.37:1);
   }
   [...deck.children].forEach((b,i)=>b.onclick=()=>operate(i));
+  tour.onclick=()=>operate(display===3?1:3);
   function cockpit(){
     const c=ship(),w=width,h=height,u=Math.min(w,h),paint=shipColors(c),glow=screenColors[c.cockpit];
     const trim=['#536077','#cb7950','#f6e1ad'][c.seat],cyan=c.cockpit?glow:'#83e4ff';
@@ -289,7 +307,13 @@ function createFlight(getBot,leave){
     const lit=ctx.createRadialGradient(w/2,top,0,w/2,top,u*.91);
     lit.addColorStop(0,cyan+'2a');lit.addColorStop(.85,glow+'00');
     ctx.fillStyle=lit;ctx.fillRect(0,0,w,h);
-    if(frameArt.naturalWidth){
+    if(cabin&&display===3&&rooms.naturalWidth){
+      const sw=rooms.naturalWidth/2,sh=rooms.naturalHeight/2;
+      const roomH=y+heightDeck*.56,roomW=Math.max(w,roomH*.9);
+      const dh=Math.max(roomH,w*.67);
+      ctx.drawImage(rooms,(c.hull%2)*sw+2,Math.floor(c.hull/2)*sh+2,sw-4,sh-4,
+        (w-roomW)/2,(roomH-dh)/2,roomW,dh);
+    }else if(frameArt.naturalWidth){
       const arch=[0,1,2,1,2,0][c.cockpit];
       const left=[0,-.037,.019][arch]*w;
       ctx.drawImage(frameArt,left,-h*.008,w-2*left,h*.98);
@@ -345,6 +369,9 @@ function createFlight(getBot,leave){
       ctx.restore();
     }
     if(!cabin)return;
+    deck.style.top=(y+heightDeck*(wide?.475:.535))+'px';
+    deck.style.height=Math.max(39,heightDeck*.198)+'px';
+    if(display===3)return;
     const space=top-h*.15,scale=Math.min(space*.68,u*.458);
     const bottom=top-space*.1,center=w*.5;
     const scroll=reduced.matches?1:Math.min(1,signal*2.4);
@@ -389,8 +416,6 @@ function createFlight(getBot,leave){
     text(label,center,labelY,primary,Math.min(19,w*.044));
     if(!wide)text((pilot.pilot+'   /   '+shipName).toUpperCase(),center,labelY-26,'#ffdc9d',Math.min(17,w*.038));
     ctx.restore();
-    deck.style.top=(y+heightDeck*(wide?.475:.535))+'px';
-    deck.style.height=Math.max(39,heightDeck*.198)+'px';
   }
   function drawMission(){
     const {x,y,p}=gate(),u=span;

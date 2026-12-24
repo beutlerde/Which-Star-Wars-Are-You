@@ -30,7 +30,7 @@ function makeJourneyProfile(storage){
   try{data=JSON.parse(storage?.getItem(key))}catch{}
   const valid=n=>Number.isSafeInteger(n)&&n>=0;
   const profile={xp:valid(data?.xp)?data.xp:0,credits:valid(data?.credits)?data.credits:0,
-    scout:scoutNames[data?.scout]?Number(data.scout):0,owned:[],look:{},closet:[]};
+    scout:scoutNames[data?.scout]?Number(data.scout):0,owned:[],shipParts:Array.isArray(data?.shipParts)?[...new Set(data.shipParts.filter(n=>valid(n)&&n>0&&n<=14))]:[],look:{},closet:[]};
   const owns=(k,i)=>!!wardrobe[k]?.[i]&&(!wardrobe[k][i][2]||profile.owned.includes(k+i));
   const clean=look=>Object.fromEntries(Object.keys(wardrobe).map(k=>[k,valid(look?.[k])&&owns(k,look[k])?look[k]:0]));
   for(const [k,list] of Object.entries(wardrobe))list.forEach((item,i)=>{
@@ -39,8 +39,8 @@ function makeJourneyProfile(storage){
   profile.look=clean(data?.look);
   if(Array.isArray(data?.closet))profile.closet=data.closet.slice(0,6).map(clean);
   function save(){
-    try{storage.setItem(key,JSON.stringify(profile))}
-    catch{if(typeof notify==='function')notify('Storage unavailable. Rewards last for this visit.')}
+    try{storage.setItem(key,JSON.stringify(profile));return true}
+    catch{if(typeof notify==='function')notify('Storage unavailable. Rewards last for this visit.');return false}
   }
   function award(xp,credits){
     const before=jediLevel(profile.xp);

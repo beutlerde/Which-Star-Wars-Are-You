@@ -20,7 +20,11 @@ function loadHangar(storage){
     }
   }
   const records=flightLessons.map((_,i)=>Number.isSafeInteger(data?.records?.[i])?Math.min(99,Math.max(0,data.records[i])):0);
-  return {craft:readStarship(data?.craft)||newStarship(),fleet,records,assigned:!!data?.assigned};
+  const craft=readStarship(data?.craft)||newStarship();
+  for(const item of [craft,...fleet.map(row=>row.craft)]){
+    if(item.special&&!earnedPart(hero,records,item.special))item.special=0;
+  }
+  return {craft,fleet,records,assigned:!!data?.assigned};
 }
 const hangarData=loadHangar((()=>{try{return localStorage}catch{}})());
 function persistHangar(){
@@ -63,7 +67,7 @@ function yardRenderer(canvas){
     rig.updateMatrixWorld(true);view.updateMatrixWorld();
     const pv=new T.Matrix4().multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse);
     const items=[],v=new T.Vector3();
-    rig.traverse(o=>{
+    rig.traverseVisible(o=>{
       if(!o.isMesh)return;
       let colors=o.material.userData.shades;
       if(!colors)colors=o.material.userData.shades=Array.from({length:12},(_,i)=>o.material.color.clone().multiplyScalar(.25+i*.11).getStyle());
@@ -141,6 +145,9 @@ function yardRenderer(canvas){
   function closeUp(type){
     const g=obj.sections.filter(item=>item.type===type).sort((a,b)=>b.z+b.y-a.z-a.y)[0]?.g;
     if(!g)return;
+    if(type==='engine'&&[1,3].includes(hangarData.craft.hull)){
+      return {g,at:new T.Vector3(-2.18,0,0),span:3.83};
+    }
     if(type==='cockpit'){
       const [x,y,z,size]=obj.seats[0];
       return {g,at:new T.Vector3(x,y,z),span:size*1.96};
@@ -173,7 +180,8 @@ function yardRenderer(canvas){
       rig.position.set(0,0,0);obj.animate(0);
       // Fit the default three-quarter pose tightly, then preserve scale during a drag.
       const rotation=rig.rotation.clone();
-      rig.rotation.set(.497,hangarData.craft.hull===2?-1.05:-.704,-.103,'ZXY');
+      const home=shipPose(hangarData.craft.hull);
+      rig.rotation.set(home.pitch,home.yaw,home.roll,'ZXY');
       rig.updateMatrixWorld(true);
       const b=new T.Box3().setFromObject(rig,true),dim=b.getSize(new T.Vector3());
       const ratio=Math.max(dim.x/(w*.89),dim.y/(h*(h<316?.49:.572)),extent/(h*1.29));
@@ -217,7 +225,8 @@ function yardRenderer(canvas){
     const copy=(crew?obj.passenger:obj.ship).clone();
     copy.position.set(0,0,0);copy.rotation.set(0,0,0);
     rig.clear();rig.add(copy);rig.position.set(0,0,0);
-    rig.rotation.set(crew?.085:.497,crew?-.34:hangarData.craft.hull===2?-1.05:-.704,crew?0:-.103,'ZXY');
+    const home=shipPose(hangarData.craft.hull);
+    rig.rotation.set(crew?.085:home.pitch,crew?-.34:home.yaw,crew?0:home.roll,'ZXY');
     try{
       const b=new T.Box3().setFromObject(rig,true),d=b.getSize(new T.Vector3());
       rig.position.copy(b.getCenter(new T.Vector3())).negate();
@@ -252,6 +261,14 @@ function createHangar(getBot){
     pose={...factoryPose(),yaw:k==='engine'?2.21:k==='cockpit'?-.658:k==='guns'?-.31:k==='wings'?(state.craft.hull===2?-.906:-.424):factoryPose().yaw,
       pitch:k==='crew'?.746:k==='wings'?(state.craft.wings===3?.595:1.048):k==='guns'?.23:.398};
     if(k==='wings'){folded=false;change='wings'}
+    const h=state.craft.hull;
+    if(h===1||h===3){
+      if(k==='wings')pose={...factoryPose(),pitch:h===1?.791:.6};
+      if(k==='engine')pose={...factoryPose(),yaw:1.973,pitch:.209};
+      if(k==='cockpit')pose={...factoryPose(),pitch:h===1?.269:.185,yaw:h===1?-.882:-1.012};
+      if(k==='guns')pose={...factoryPose(),yaw:-.596,pitch:h===1?.509:.481};
+    }
+    if(k==='special')pose=factoryPose();
     if(k==='guns'&&[2,5,9,11].includes(state.craft.hull))pose.pitch=-.29;
     if(state.craft.hull===2){
       if(k==='engine')pose.yaw=1.95;
@@ -272,7 +289,7 @@ function createHangar(getBot){
     cue();
   }
   function factoryPose(){
-    return {yaw:state.craft.hull===2?-1.05:-.704,pitch:.497,zoom:1};
+    return shipPose(state.craft.hull);
   }
   function cue(){
     if(!frame&&!yard.hidden&&!flight)frame=requestAnimationFrame(tick);
@@ -295,7 +312,7 @@ function createHangar(getBot){
       detail,amount:(1-aim)*(still?1:ease(clamp((now-focusStart)/710,0,1))),shot:shotAt!==null&&age>=0?age:null,
       yaw:yaw+(Math.PI/2-yaw)*aim,pitch:pitch+(.181-pitch)*aim,
       zoom:v.zoom+(1-v.zoom)*aim,launch:still?0:Math.max(0,(launch-.47)*2.06),burn:heat,
-      roll:-.103*(1-aim)+(change==='paint'?.079*Math.sin(2*Math.PI*duration):0),
+      roll:v.roll*(1-aim)+(change==='paint'?.079*Math.sin(2*Math.PI*duration):0),
       t:still?0:now/1000,fold:extension*(1-aim),key:change,travel:(1-Math.min(1,duration*1.9))**2
     });
     if(launch>=1){launchAt=null;openFlight(false);return}
@@ -308,7 +325,7 @@ function createHangar(getBot){
     const [name,model]=hullCatalog[state.craft.hull];
     const saved=matchingShip(state.craft);
     $('ship-title').textContent=saved?.name||name;
-    $('hull-model').textContent=saved&&saved.name!==name?name:model;
+    $('hull-model').textContent=rareParts[state.craft.special]?.name||(saved&&saved.name!==name?name:model);
   }
   function rebuild(part=''){
     const c=state.craft;
@@ -413,8 +430,70 @@ function createHangar(getBot){
     button(content,'Save current ship',saveMenu,'primary');
     button(content,'Fly to a homeworld',()=>{state.assigned=true;persistHangar();location.hash='homeworld'});
   }
+  function shop(selected=0){
+    const c=state.craft;
+    modal('Rare parts');
+    const wallet=document.createElement('div');wallet.className='wallet';
+    wallet.textContent=hero.credits+' Imperial Credits   ·   '+rareParts.filter((item,i)=>item&&earnedPart(hero,state.records,i)).length+' / '+(rareParts.length-1)+' collected';
+    content.append(wallet);
+    const fit=id=>{
+      const item=rareParts[id];
+      if(item&&!earnedPart(hero,state.records,id))return;
+      const build=item&&!compatiblePart(id,c.hull)?shipPart(c,'hull',item.hull):c;
+      dialog.close();commit({...build,special:id},'special');show('hull');
+      notify(id?item.name+' fitted':'Part stored');
+    };
+    if(selected){
+      const item=rareParts[selected],have=earnedPart(hero,state.records,selected);
+      const available=item.hull<0?'All ships':hullCatalog[item.hull][0];
+      const art=new Image();art.className='part-hero';content.append(art);
+      const preview=i=>{
+        art.src=asset('art/'+(i?'':'close-')+'special'+selected+'.webp');
+        art.alt=item.name+(i?' on '+hullCatalog[Math.max(0,item.hull)][0]:' close-up');
+      };
+      preview(0);choices(['Close-up','On ship'],0,preview);
+      const name=document.createElement('strong');name.textContent=item.name;content.append(name);
+      content.append(available+' · '+rareBenefits[item.bonus],document.createElement('span'));
+      content.lastChild.textContent=item.detail;
+      if(have){
+        if(c.special===selected)button(content,'Remove part',()=>fit(0),'primary');
+        else button(content,compatiblePart(selected,c.hull)?'Equip part':'Switch ship & equip',()=>fit(selected),'primary');
+      }else if(item.price&&hero.credits>=item.price){
+        const buy=button(content,'Buy for '+item.price+' CR',()=>{
+          buy.disabled=true;
+          if(buyPart(journeyAccount,selected)){shop(selected);sounds.sample('lock',.32)}
+          else{buy.disabled=false;buy.textContent='Could not save · Try again'}
+        },'primary');
+      }else{
+        const mission=item.mission??0;
+        content.append(item.price?'Earn '+(item.price-hero.credits)+' more credits in Flight School.':'Win '+flightLessons[mission][0]+' once in any ship to earn this part.');
+        button(content,item.price?'Flight school':'Play '+flightLessons[mission][0],()=>{
+          dialog.close();openFlight(false);
+          if(!item.price)$('flight-panel').querySelector('[data-course="'+mission+'"]').click();
+        },'primary');
+      }
+      button(content,'All rare parts',()=>shop());
+      return;
+    }
+    content.append('Equip one bonus at a time. Win parts in flight or buy them once with credits.');
+    const groups=[c.hull,-1,0,1,2,3];
+    for(const hull of new Set(groups)){
+      const items=rareParts.map((item,id)=>item?.hull===hull?id:0).filter(Boolean);
+      if(!items.length)continue;
+      const title=document.createElement('b');title.textContent=hull<0?'All ships':hullCatalog[hull][0];content.append(title);
+      for(const id of items){
+        const item=rareParts[id],have=earnedPart(hero,state.records,id);
+        const b=button(content,'',()=>shop(id),'rare-row');b.dataset.rare=id;
+        const img=new Image();img.alt='';img.src=asset('art/close-special'+id+'.webp');
+        const desc=document.createElement('span');desc.textContent=item.name;
+        const sub=document.createElement('small');sub.textContent=have||item.price?rareBenefits[item.bonus]:flightLessons[item.mission][0];
+        const tag=document.createElement('em');tag.textContent=c.special===id?'Fitted':have?'Owned':item.price?item.price+' CR':'Win';
+        desc.append(sub);b.append(img,desc,tag);b.setAttribute('aria-pressed',c.special===id);
+      }
+    }
+  }
   function card(parent,k,i){
-    const b=button(parent,shipParts[k][i],()=>{
+    const b=button(parent,partList(state.craft,k)[i],()=>{
       if(dialog.open)dialog.close();commit(shipPart(state.craft,k,i),k);
     },'fixture');
     if(k==='paint'){
@@ -424,7 +503,9 @@ function createHangar(getBot){
       }
       b.prepend(sw);
     }else{
-      const img=new Image();img.alt='';img.draggable=false;img.src=asset('art/yard-'+k+i+'.webp');b.prepend(img);
+      const img=new Image();img.alt='';img.draggable=false;const h=state.craft.hull;
+      const prefix=h>0&&h<=3&&['wings','engine','cockpit'].includes(k)?'kit'+h+'-':'yard-';
+      img.src=asset('art/'+prefix+k+i+'.webp');b.prepend(img);
     }
     b.insertAdjacentHTML('beforeend',icon('tick'));b.dataset.option=i;
     b.setAttribute('aria-pressed',state.craft[k]===i&&!(k==='paint'&&state.craft.colors));
@@ -437,7 +518,10 @@ function createHangar(getBot){
     }
     yard.classList.toggle('inspecting',!!detail);
     key=k;row.replaceChildren();cards.replaceChildren();
-    const opts=shipParts[k],n=opts.length;
+    const h=state.craft.hull,kit=hullKits[h];
+    const opts=partList(state.craft,k),n=opts.length;
+    $('craft-tabs').children[1].lastChild.textContent=kit?.label||'Wings';
+    $('craft-tabs').children[3].lastChild.textContent=h===3?'Bridge':'Cockpit';
     page=start??Math.min(Math.floor(state.craft[k]/6)*6,n-6);
     [...$('craft-tabs').children].forEach((el,i)=>el.setAttribute('aria-pressed',keys[i]===k));
     const inspect=()=>button(row,detail?'Whole ship':'Close-up',()=>{
@@ -449,6 +533,7 @@ function createHangar(getBot){
       row.append((page+1)+'–'+(page+6)+' of '+n);
       const next=button(row,'',()=>show(k,page+6<n?Math.min(n-6,page+6):0),'round','next');
       next.setAttribute('aria-label','More options');
+      if(k==='hull')button(row,'Rare parts',()=>shop(),'outline').id='rare-shop';
       if(k==='paint')button(row,'Custom',paintMenu,'outline','coat');
       button(row,'View all',()=>{
         modal(k==='hull'?'Choose a hull':'Paint schemes');
@@ -461,8 +546,9 @@ function createHangar(getBot){
     }else if(k==='cockpit'){
       button(row,'Interior',cabinMenu,'outline','cockpit');inspect();
     }else if(k==='wings'){
-      row.append(['Standard span','Forward sweep','Forked tips','Vertical fins','Swept back','Plated shields'][state.craft.wings]);
-      if(![2].includes(state.craft.hull))button(row,folded?'Open wings':'Fold wings',()=>{
+      if(h>0&&h<=3){row.append(kit.label+' · '+opts[state.craft.wings]);button(row,'Rare parts',()=>shop(),'outline')}
+      else row.append(['Standard span','Forward sweep','Forked tips','Vertical fins','Swept back','Plated shields'][state.craft.wings]);
+      if(h===0||h>3)button(row,folded?'Open wings':'Fold wings',()=>{
         folded=!folded;change='wings';spinStart=performance.now();from=null;cue();show(k);sounds.sample('servo',.21,.94);
       },'outline','wings');
     }else if(k==='guns'){
@@ -513,7 +599,7 @@ function createHangar(getBot){
     flight=true;cancelAnimationFrame(frame);frame=0;
     yard.classList.remove('departing');yard.classList.add('flying');
     $('sortie').hidden=false;$('drydock').inert=$('dock-deck').inert=true;
-    flights ||= createFlight(getBot,returnToDock);
+    flights ||= createFlight(getBot,returnToDock,id=>{returnToDock();shop(id)});
     flights.open(inside,renderer.portrait(true));
   }
   function returnToDock(){

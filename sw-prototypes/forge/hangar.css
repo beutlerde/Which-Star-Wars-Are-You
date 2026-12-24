@@ -188,3 +188,26 @@
 }
 #bridge-controls button{background:#022132a1;text-shadow:0 1px 4px #00141e}
 #bridge-controls [aria-pressed=true]{background:#6bd8f0d9;text-shadow:none}
+#dock-info #rare-shop,.wallet,.rare-row em{color:#ffda90;border-color:#926132}
+#rare-shop{margin-left:auto}
+#yard-content .wallet{font-size:18px;border-bottom:1px solid #384654;padding-bottom:10px}
+#yard-content .rare-row{height:74px;display:flex;gap:10px;background:#0f1f30;border:1px solid #354757;padding:4px 11px;border-radius:10px;text-align:left;justify-content:flex-start}
+#yard-content .rare-row[aria-pressed=true]{border-color:var(--ice)}
+.rare-row img{width:23%;height:100%;object-fit:contain}
+.rare-row small{display:block;font-size:14px;color:#aecee2}
+.rare-row span{white-space:normal;font-size:17px}
+.rare-row em{margin-left:auto;font-size:15px;font-style:normal}
+.part-hero{width:100%;height:clamp(136px,26dvh,227px);object-fit:contain;background:radial-gradient(#25455b,transparent 68%)}
+#tour-ship{position:absolute;top:max(69px,calc(env(safe-area-inset-top) + 58px));right:var(--gap);z-index:1;background:#031420de;color:#a5edff}
+@media(max-width:410px){
+  #dock-info:has(#rare-shop){gap:4px}
+  #dock-info:has(#rare-shop) .outline{padding:0 7px;font-size:14px;gap:3px}
+  #dock-info:has(#rare-shop) .round{width:31px;height:32px}
+}
+@media(max-width:354px){
+  #dock-info:has(#rare-shop) .outline svg{display:none}
+  #dock-info:has(#rare-shop){font-size:13px}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #tour-ship{top:65px;height:34px}
+}

@@ -25,8 +25,59 @@ const shipParts={
 };
 const jetColors=['#7ceaff','#ff7629','#7eff93','#c484ff','#ff4078','#fff09b'];
 const screenColors=['#16577b','#ffac30','#55dcff','#14cf99','#ff4452','#a370ff'];
+// A mission win is a permanent blueprint. Credit purchases live in the Jedi
+// wallet so the charge and the receipt are written in one localStorage update.
+const rareParts=[
+  null,
+  {name:'Comet boosters',hull:0,mission:0,bonus:'speed',detail:'Two auxiliary drives tucked under the S-foils.'},
+  {name:'Gold squadron',hull:0,price:30,bonus:'salvage',detail:'Gold vanes and illuminated engine cuffs.'},
+  {name:'Recon mast',hull:0,price:60,bonus:'shield',detail:'A long-range sensor behind the astromech.'},
+  {name:'Rescue capsule',hull:1,mission:3,bonus:'shield',detail:'A detachable pod between the mandibles.'},
+  {name:'Kessel array',hull:1,price:45,bonus:'speed',detail:'Twin long-range dishes on the upper hull.'},
+  {name:'Spice containers',hull:1,price:75,bonus:'salvage',detail:'Paired gold cargo canisters on the docking arms.'},
+  {name:'Solar daggers',hull:2,mission:2,bonus:'speed',detail:'Four stabilizers on the solar panels.'},
+  {name:'Scarlet guards',hull:2,price:30,bonus:'shield',detail:'Crimson armored rings on the command pod.'},
+  {name:'Ion collectors',hull:2,price:60,bonus:'salvage',detail:'Glowing collectors on both wing hubs.'},
+  {name:'Patrol flight',hull:3,mission:4,bonus:'shield',detail:'A pair of miniature TIE escorts.'},
+  {name:'Relay spires',hull:3,price:45,bonus:'speed',detail:'Illuminated signal towers flanking the bridge.'},
+  {name:'Fleet reactors',hull:3,price:90,bonus:'salvage',detail:'Three additional glowing power units on the stern.'},
+  {name:'Trail satellites',hull:-1,mission:1,bonus:'salvage',detail:'Two small navigation probes flying alongside.'},
+  {name:'Shield drone',hull:-1,mission:5,bonus:'shield',detail:'An armored escort with a blue force field.'}
+];
+const rareBenefits={speed:'+10 XP per win',salvage:'+5 CR per win',shield:'+1 shield'};
+function compatiblePart(id,hull){
+  const item=rareParts[id];
+  return !!item&&(item.hull===-1||item.hull===hull);
+}
+function earnedPart(profile,records,id){
+  const item=rareParts[id];
+  return !!item&&(item.price?profile.shipParts.includes(id):records[item.mission]>0);
+}
+function buyPart(account,id){
+  const item=rareParts[id],p=account.profile;
+  if(!item?.price||p.credits<item.price||p.shipParts.includes(id))return false;
+  p.credits-=item.price;p.shipParts.push(id);
+  if(!account.save()){p.credits+=item.price;p.shipParts.pop();return false}
+  return true;
+}
+const hullKits={
+  0:{label:'S-foils',wings:['Red Five','Forward blade','Split tips','V-fins','Scythe','Heavy armor']},
+  1:{label:'Forks',wings:['YT-1300','Tow spars','Bulk hauler','Tractor beam','Long nose','Reinforced'],
+    engine:['Light band','Tri-sector','Pulse grille','Dual strip','Open arc','Split cells'],
+    cockpit:['Round dish','Rectenna','Armored','Octagon','Blast visor','Twin dish']},
+  2:{label:'Panels',wings:['Solar hex','Interceptor','Inverted','Tall wing','Raptor','Octagon'],
+    cockpit:['Radial','Hex glass','Cage','Pentagon','Crossbar','Storm eye']},
+  3:{label:'Decks',wings:['Imperial I','High deck','Deflector','Command','Spine','Armory'],
+    engine:['Tri-drive','Flared','Extended','Deep core','Capacitor','Dreadnought'],
+    cockpit:['Command','Broad array','Twin domes','Flag deck','Overwatch','Relay']}
+};
+function partList(c,k){return hullKits[c.hull]?.[k]||shipParts[k]}
+function shipPose(id){
+  const [yaw,pitch,roll]=({1:[-2.092,.553,-.043],2:[-1.072,.365,-.06],3:[-2.229,.389,.097]})[id]||[-.704,.497,-.103];
+  return {yaw,pitch,roll,zoom:1};
+}
 function newStarship(hull=0){
-  return {hull,wings:0,engine:0,cockpit:0,guns:0,paint:hullCatalog[hull][2],crew:1,colors:null,wear:1,seat:0,ornament:0};
+  return {hull,wings:0,engine:0,cockpit:0,guns:0,paint:hullCatalog[hull][2],crew:1,colors:null,wear:1,seat:0,ornament:0,special:0};
 }
 function readStarship(s){
   if(!s||!Object.keys(shipParts).every(k=>Number.isInteger(s[k])&&s[k]>=0&&s[k]<shipParts[k].length))return null;
@@ -34,11 +85,13 @@ function readStarship(s){
   for(const k of Object.keys(shipParts))safe[k]=s[k];
   for(const k of ['wear','seat','ornament'])if([0,1,2].includes(s[k]))safe[k]=s[k];
   if(Array.isArray(s.colors)&&s.colors.length===4&&s.colors.every(v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)))safe.colors=s.colors.slice();
+  if(Number.isInteger(s.special)&&compatiblePart(s.special,s.hull))safe.special=s.special;
   return safe;
 }
 function shipColors(c){return c.colors||[...shipPaints[c.paint].slice(1),jetColors[c.engine]]}
 function shipPart(c,k,i){
   const next={...c,[k]:i};
+  if(k==='hull'&&!compatiblePart(next.special,i))next.special=0;
   if(k==='paint')next.colors=null;
   if(k==='engine'&&c.colors)next.colors=[...c.colors.slice(0,3),jetColors[i]];
   if(k==='hull'&&!c.colors&&c.paint===hullCatalog[c.hull][2])next.paint=hullCatalog[i][2];
@@ -59,6 +112,10 @@ function assembleStarship(T,c,bot=null,mini=false){
   const material=(color,roughness=.34,metalness=.44)=>new T.MeshStandardMaterial({color,metalness,roughness,side:T.DoubleSide});
   const lamp=color=>new T.MeshBasicMaterial({color,toneMapped:false});
   const coat=material(colors[0],.29+c.wear*.09,c.paint===6||c.paint===5?.69:.39);
+  if((id===1||id===3)&&c.paint===1&&!c.colors){
+    coat.color.set(id===1?0xaaa8a4:0x83929f);
+    coat.metalness=.52;coat.roughness=.67;
+  }
   const stripe=material(colors[1]),trim=material(colors[2]),alloy=material(0xb4c0ce,.24,.78);
   const dark=material(0x303c4a,.42,.72),steel=material(0x657688,.32,.76),gap=material(0x09111b,.58,.23);
   const panel=material(coat.color.clone().multiplyScalar(.68)),highlight=material(coat.color.clone().multiplyScalar(1.15));
@@ -399,6 +456,392 @@ function assembleStarship(T,c,bot=null,mini=false){
     plate(f,coat,[[-w*.5,0],[w*.5,0],[-w*.106,-h],[-w*.62,-h]],0,.089);
     plate(f,m,[[-w*.58,-h*.77],[w*.006,-h*.77],[-w*.108,-h*.974],[-w*.61,-h*.974]],0,.101);
   }
+  // Wedge plates are defined by their actual outer skin, including the slopes.
+  function skin(g,m,points){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(points.length*2),2));
+    geo.setIndex(points.length===3?[0,1,2]:[0,1,2,0,2,3]);geo.computeVertexNormals();
+    mesh(g,m,geo,0,0,0);
+  }
+  const signature=id>0&&id<=3;
+  const nickel=material(0x84878a,.55,.38),recess=material(0x171c23,.77,.16);
+  const chalk=material(coat.color.clone().multiplyScalar(.79),.52,.29);
+  const redOxide=material(0x923727,.6,.41),brass=material(0xc59d5d,.43,.56);
+  const windowsLit=lamp(0xffdfa9);
+  function rim(g,m,x,y,z,r,t,vertical=true){
+    const o=mesh(g,m,new T.TorusGeometry(r,t,6,32),x,y,z);
+    if(vertical)o.rotation.x=pi/2;else o.rotation.y=pi/2;
+  }
+  function sensor(g,x,y,z,size,variant){
+    const arm=mount(g,x,y,z);arm.scale.setScalar(size);
+    can(arm,steel,0,.054,0,.137,.116,.084,'y');
+    for(const s of pair)beam(arm,alloy,[.066,.011,s*.074],[-.034,.198,s*.033],.03);
+    const dish=mount(arm,-.067,.211,0);dish.rotation.z=variant===2?.21:.49;
+    dish.rotation.y=-.117;
+    if(variant===1){
+      box(dish,panel,0,0,0,.059,.274,.566);
+      for(let j=-3;j<=3;j++)box(dish,coat,.038,0,j*.074,.024,.247,.062);
+    }else{
+      can(dish,chalk,0,0,0,.074,.09,.269,'x',32);
+      can(dish,coat,.05,0,0,.269,.021,.275,'x',32);
+      rim(dish,nickel,.066,0,0,.264,.014,false);
+      for(let j=0;j<8;j++){
+        const a=j*pi/4;
+        beam(dish,panel,[.074,.243*Math.sin(a),.243*Math.cos(a)],[.171,0,0],.008);
+      }
+      can(dish,steel,.124,0,0,.026,.193);
+      can(dish,ice,.226,0,0,.019,.028);
+    }
+  }
+  function freighter(){
+    const cx=-.551,R=1.846,hub=mount(base,cx,0,0);
+    const radius=(r,a,y)=>[r*Math.cos(a),y,r*Math.sin(a)];
+    const height=r=>.487-.181*r;
+    can(hub,recess,0,0,0,R,.235,R,'y',80);
+    for(const side of pair){
+      can(hub,nickel,0,side*.246,0,side>0?R:.505,.266,side>0?.505:R,'y',80);
+      // Irregular concentric armor panels separated by radial service channels.
+      const shell=mount(hub,0,0,0);shell.scale.y=side;
+      for(let j=0;j<48;j++){
+        const a=j*pi/24;
+        const seam=j%4===0?.014:.003;
+        const ranges=side>0?[.47,.881+(j%4)*.044,1.438+.072*Math.sin(j),R]:[.47,1.26,R];
+        for(let i=1;i<ranges.length;i++){
+          const inner=ranges[i-1]+.007,outer=ranges[i]-.006,h=.004*Math.sin(i*54+j*24);
+          const tile=(m,l,r,b,d,lift)=>skin(shell,m,[[l,b],[l,d],[r,d],[r,b]].map(([rad,t])=>radius(rad,t,height(rad)+h+lift)));
+          const color=[3,14,26,32,39,41].includes(j)&&i===2?redOxide:
+            (i*47+j*11)%13===1?stripe:(i+j)%6===0?panel:j%3?chalk:coat;
+          tile(color,inner,outer,a+seam,a+pi/24-.004,0);
+          if(side>0&&!mini){
+            tile(j%4?panel:steel,inner+.036,inner+.094,a+.021,a+.087,.005);
+            if(j%3===0)tile(nickel,inner+.12,outer-.058,a+.067,a+.076,.006);
+          }
+        }
+        const edge=mount(shell,0,0,0);edge.rotation.y=-a;
+        box(edge,chalk,1.825,.128,.117,.093,.068,.232);
+        if(j%4===0){
+          box(edge,recess,1.221,.271,0,1.204,.032,.048).rotation.z=-.18;
+          box(edge,steel,1.274,.267,0,.624,.036,.018).rotation.z=-.18;
+        }
+        if(side===1){
+          for(let i=0;i<4;i++)box(edge,i===2&&j%3===0?windowsLit:i%2?steel:panel,1.851,.048*Math.cos(j+i),.05*i,.058,.055,.034);
+        }
+      }
+      can(hub,steel,0,side*.402,0,.509,.076,.509,'y',48);
+      can(hub,chalk,0,side*.462,0,.417,.065,.417,'y',40);
+      rim(hub,dark,0,side*.497,0,.302,.018);
+      can(hub,coat,0,side*.5,0,.242,.079,.242,'y',24);
+      // Raised docking tunnels to the port and starboard hatches.
+      const tunnel=mount(hub,0,0,0);tunnel.rotation.y=-side*pi*.5;
+      box(tunnel,dark,1.24,0,0,1.477,.357,.512);
+      for(const k of pair){
+        box(tunnel,chalk,1.148,k*.28,0,1.449,.086,.494).rotation.z=-k*.108;
+        box(tunnel,steel,1.28,k*.243,.207,1.249,.057,.056).rotation.z=-k*.108;
+      }
+      for(let j=0;j<5;j++)box(tunnel,j%2?panel:coat,.645+j*.25,.39-j*.029,0,.223,.037,.331).rotation.z=-.108;
+      can(tunnel,nickel,1.884,0,0,.273,.195,.276);
+      can(tunnel,gap,1.991,0,0,.222,.04);
+      rim(tunnel,coat,2.009,0,0,.245,.022,false);
+      can(tunnel,steel,2.011,0,0,.147,.034);
+    }
+    // Six cooling fans on the aft equipment deck.
+    for(let j=0;j<6;j++){
+      const a=pi+(j-2.5)*.294;
+      const vent=mount(hub,0,0,0);vent.rotation.y=-a;
+      const p=mount(vent,1.377,.247,0);p.rotation.z=-.181;
+      can(p,steel,0,0,0,.187,.065,.187,'y');
+      can(p,recess,0,.034,0,.156,.021,.156,'y');
+      rim(p,panel,0,.046,0,.175,.016);
+      for(let k=-3;k<=3;k++)box(p,dark,k*.036,.051,0,.011,.013,.29-.014*k*k);
+      for(let k=0;k<4;k++)box(vent,k%2?nickel:panel,.794,.352,k*.066-.102,.438,.036,.04).rotation.z=-.181;
+    }
+    for(const side of pair){
+      for(let j=0;j<6;j++){
+        const rack=mount(hub,0,0,0);rack.rotation.y=side*(.701+j*.368);
+        for(let k=0;k<5;k++){
+          const x=.729+.156*k;
+          box(rack,k%3?nickel:steel,x,height(x)+.006,-.063,.142,.033,.072).rotation.z=-.178;
+          box(rack,k%2?dark:chalk,x,height(x)+.023,-.073,.081,.014,.039).rotation.z=-.178;
+        }
+        beam(rack,alloy,[.694,.392,-.13],[1.33,.268,-.13],.014);
+      }
+    }
+    // The bow has two hollow machinery bays and an open tow channel.
+    const reach=[2.474,2.729,2.247,2.504,2.653,2.42][style],width=[.698,.539,.914,.751,.615,.883][style];
+    for(const s of pair){
+      const jaw=part('wings',0,0,0,s);
+      const sideZ=(x)=>1.306-(x-.402)*(1.306-width)/(reach-.402);
+      const deck=[[.38,s*.229],[reach,s*.229],[reach,s*width],[.38,s*1.31]];
+      plate(jaw,recess,deck,0,.218);
+      for(const k of pair)plate(jaw,chalk,deck,k*.135,.072);
+      for(let j=0;j<8;j++){
+        const x=1.021+(reach-1.051)*j/8;
+        const z=sideZ(x);
+        box(jaw,j===6?trim:steel,x,.004,s*.227,.127,.082,.054);
+        box(jaw,j%4?nickel:dark,x,.003,s*z,.173,.113,.053).rotation.y=s*.265;
+        if(j%3===0)box(jaw,amber,x,.01,s*(z+.029),.046,.04,.032);
+        box(jaw,j%2?coat:panel,x,.183,s*.299,.152,.035,.108);
+      }
+      for(const [x,r] of [[1.318,.165],[reach-.389,.122]]){
+        const z=s*(sideZ(x)+.229)*.5;
+        can(jaw,recess,x,.18,z,r,.024,r,'y');
+        rim(jaw,nickel,x,.197,z,r,.018);
+        for(let j=-2;j<=2;j++)box(jaw,steel,x+j*.041,.206,z,.017,.011,r*1.39);
+      }
+      for(let j=0;j<5;j++){
+        const x=1.387+j*.176,Z=sideZ(x)-.087;
+        box(jaw,j===1?redOxide:panel,x,.183,s*Z,.146,.022,.089).rotation.y=s*.28;
+        box(jaw,steel,x,.196,s*(Z-.067),.133,.011,.018).rotation.y=s*.28;
+      }
+      box(jaw,steel,reach+.015,0,s*(width+.229)/2,.048,.206,width-.218);
+      box(jaw,windowsLit,reach+.044,0,s*(width+.229)/2,.019,.093,(width-.228)*.71);
+      beam(jaw,nickel,[.65,.188,s*sideZ(.65)],[reach,.186,s*width],.023);
+      if(style===1)can(jaw,brass,reach-.113,.169,s*.326,.071,.917);
+      if(style===2||style===5)for(let j=0;j<3;j++)box(jaw,style===5?stripe:panel,1.49+.323*j,.217,s*.79,.263,.118,.289);
+      if(style===3||style===4)can(jaw,style===3?stripe:alloy,1.96,.204,s*.429,.101,1.251);
+    }
+    box(base,steel,.957,0,0,1.576,.266,.482);
+    box(base,chalk,.911,.193,0,1.714,.165,.413).rotation.z=-.142;
+    for(let j=0;j<6;j++)box(base,j===4?stripe:panel,.52+j*.184,.346-j*.026,0,.157,.042,.379).rotation.z=-.142;
+    box(base,dark,1.726,0,0,.097,.182,.324);
+    for(let j=0;j<7;j++)box(base,nickel,1.786,0,(j-3)*.041,.022,.156,.019);
+    // The asymmetric corridor bends into a ribbed cylindrical cockpit.
+    beam(base,chalk,[-.28,.174,.485],[.885,.134,1.477],.243);
+    beam(base,nickel,[-.37,.366,.421],[.828,.346,1.439],.049);
+    const pod=mount(cab,1.282,.128,1.456);
+    seats.push([1.439,.128,1.456,.874]);
+    can(pod,chalk,-.163,0,0,.263,.798,.265);
+    for(let j=0;j<5;j++)can(pod,j===3?stripe:nickel,-.493+.149*j,0,0,.271,.029);
+    const panes=[9,6,12,8,5,10][house];
+    can(pod,glass,.428,0,0,.255,.418,.162,'x',panes);
+    for(let j=0;j<panes;j++){
+      const p=mount(pod,0,0,0);p.rotation.x=j*2*pi/panes;
+      beam(p,alloy,[.216,.258,0],[.653,.164,0],house===2?.025:.015);
+      beam(p,steel,[.664,.167,0],[.673,.086,0],.011);
+    }
+    can(pod,nickel,.638,0,0,.178,.035);
+    can(pod,glass,.659,0,0,.148,.025);
+    rim(pod,alloy,.669,0,0,.163,.015,false);
+    rim(pod,steel,.681,0,0,.081,.009,false);
+    if(house===2||house===4)box(pod,steel,.226,.245,0,.418,.039,.27);
+    sensor(cab,-.014,.288,-1.079,.98,house);
+    if(house===5)sensor(cab,-.717,.293,-1.284,.671,0);
+    const aft=part('engine');
+    for(let j=-17;j<=17;j++){
+      const a=j*.061,p=mount(aft,cx,0,0);p.rotation.y=-a;
+      box(p,dark,-1.906,0,0,.111,.281,.124);
+      box(p,hot,-1.966,0,0,.027,.182,.118);
+      box(p,white,-1.983,0,0,.014,.047,.117);
+      for(const s of pair)box(p,panel,-1.893,.131*s,0,.224,.048,.127);
+      if(j%[5,3,2,4,7,6][v]===0)box(p,steel,-1.989,0,0,.031,.239,.022+v*.005);
+      if(v===3||v===5)box(p,steel,-1.996,0,0,.032,.026,.13);
+      if(j%3===0)motors.push([aft,cx-2*Math.cos(a),0,2*Math.sin(a),.126]);
+    }
+    // Dorsal and ventral gun wells. Four tubes share a recoil cradle.
+    for(const s of pair){
+      const g=weapon(cx+.178,s*.561,0,.34);
+      can(g,steel,-.143,0,0,.168,.088,.163,'y');
+      box(g,panel,-.035,0,0,.286,.117,.237);
+      if(!gun)muzzles.pop();
+      if(!gun)for(const k of [-1,1])for(const sign of pair){
+        muzzles.push([g,.567,k*.045,sign*.073]);
+        can(g,steel,.259,k*.045,sign*.073,.026,.54);
+        can(g,alloy,.531,k*.045,sign*.073,.032,.071);
+      }
+    }
+    socket=[-.241,.377,.73];
+  }
+  function destroyer(){
+    // A single keel, four inclined faces, a recessed rim and a vertical stern.
+    const stern=-2.236,tip=3.023,L=tip-stern,W=1.686;
+    const breadth=x=>(tip-x)*W/L;
+    const depth=(x,z)=>.061+(tip-x)*.091-Math.abs(z)*.235;
+    const led=lamp(0xb6dcff);
+    const decks=part('wings');
+    for(const s of pair){
+      const point=(t,u,k,lift=0)=>{
+        const x=tip-t*L,z=s*u*t*W;
+        return [x,k*(depth(x,z)+lift),z];
+      };
+      for(const k of pair){
+        const p=(a,b,o)=>point(a,b,k,o);
+        skin(base,chalk,[p(0,0),p(1,0),p(1,1)]);
+        skin(base,nickel,[p(1,0),p(1,1),[stern,0,s*W],[stern,0,0]]);
+        for(let i=0;i<18;i++){
+          const a=i/18+.0009,b=(i+1)/18-.0009;
+          const count=2+Math.floor(a*10);
+          for(let j=0;j<count;j++){
+            const l=(j+.016)/count,r=(j+.984)/count;
+            const h=((j*17+9*i)%7)*.0011+.004;
+            skin(base,(i+j)%7===1?panel:(i*5+j)%6===0?coat:chalk,[p(a,l,h),p(b,l,h),p(b,r,h),p(a,r,h)]);
+          }
+          if(!mini&&i>3){
+            const l=.66+.14*Math.sin(i*14);
+            skin(base,i%4?nickel:stripe,[p(a,l,.015),p(a,l+.043,.015),p(b,l+.043,.015),p(b,l,.015)]);
+          }
+        }
+        beam(base,panel,p(.012,1),p(1,1),.028);
+        beam(base,steel,p(.012,1,-.038),p(1,1,-.038),.019);
+      }
+      skin(base,recess,[point(0,1,1),point(1,1,1),point(1,1,-1),point(0,1,-1)]);
+      for(let j=1;j<82;j++){
+        const x=tip-L*j/82,z=s*(breadth(x)+.009);
+        box(base,j%6?steel:nickel,x,0,z,.051,.045+.051*(j%3),.032).rotation.y=s*.31;
+        if(j%3||j%7===0)box(base,j%4?windowsLit:led,x,.016*Math.sin(j),z+s*.018,.027,.015,.018);
+      }
+      for(let j=0;j<22;j++){
+        const x=-2+j*.179;
+        const z=s*breadth(x)*(.71+.073*Math.sin(j*2.162));
+        const panel=mount(base,x,depth(x,z)+.017,z);
+        panel.rotation.z=-.091;panel.rotation.x=s*.23;
+        box(panel,j%4?nickel:steel,0,0,0,.086,.018,.073);
+        for(let k=0;k<3;k++)box(panel,k===1?dark:coat,k*.024-.022,.014,0,.015,.013,.056);
+      }
+      // Individually stepped hangars, aft service bays and main batteries.
+      for(let j=0;j<6;j++){
+        const x=-1.883+j*.298,z=(.883-.071*j)*s;
+        const y=depth(x,z);
+        const bay=mount(decks,x,y,z);bay.rotation.y=.232*s;
+        box(bay,nickel,0,.037,0,.278,.103,.152);
+        box(bay,panel,.025,.091,0,.225,.041,.162);
+        for(let i=0;i<4;i++)box(bay,i%3?gap:led,-.09+i*.051,.046,s*.082,.038,.022,.014);
+        if(j<4){
+          can(bay,dark,0,.116,0,.091,.039,.08,'y',12);
+          box(bay,steel,0,.152,0,.113,.052,.108);
+          for(const k of pair)can(bay,alloy,.087,.157,k*.031,.012,.157);
+        }
+      }
+      weapon(-.446,.333,.687*s,.285);
+      for(let j=0;j<4;j++){
+        const x=-1.94+j*.517,z=s*(1.297-.169*j);
+        const cell=mount(decks,x,depth(x,z),z);cell.rotation.y=s*.318;
+        box(cell,panel,0,.028,0,.321,.046,.151);
+        for(let k=0;k<5;k++)box(cell,dark,-.107+k*.052,.052,0,.026,.017,.12);
+      }
+    }
+    // The superstructure occupies only the aft half of the dorsal surface.
+    function terrace(x,end,y,w,rise,front){
+      const path=[[x,-w],[end-.18,-front],[end,-front*.48],[end,front*.48],[end-.18,front],[x,w]];
+      plate(decks,steel,path,y-rise*.5,rise);
+      plate(decks,chalk,path,y,.038);
+      for(const s of pair){
+        for(let j=0;j<7;j++){
+          const t=j/7,X=x+.04+(end-x-.261)*t,Z=s*(w+(front-w)*t);
+          box(decks,j%2?panel:nickel,X,y+.028,Z*.947,(end-x)/11,.03,.063);
+          box(decks,nickel,X,y-.051,Z+s*.019,.044,.076,.026);
+        }
+        for(let j=0;j<19;j++){
+          const t=j/19,X=x+(end-x-.18)*t,Z=s*(w+(front-w)*t);
+          box(decks,j%4?nickel:dark,X,y-.057,Z,.064,.063,.058);
+          if(j%3)box(decks,j%5?led:amber,X,y-.052,Z+s*.032,.036,.013,.011);
+        }
+        box(decks,nickel,x+.27,y+.041,w*s*.808,.26,.077,.108);
+      }
+    }
+    terrace(-2.056,.841,.492,.857,.211,.147);
+    terrace(-2.021,.315,.603,.746,.123,.134);
+    terrace(-1.932,-.226,.711,.608,.116,.15);
+    terrace(-1.853,-.817,.815,.463,.121,.193);
+    if(style===1||style===3)terrace(-1.751,-1.18,.897,.37,.117,.179);
+    if(style===2||style===5)for(const s of pair)for(let i=0;i<3;i++){
+      const pod=mount(decks,-1.761+i*.47,.368,(1.02-.12*i)*s);
+      if(style===2)orb(pod,coat,0,.026,0,.162,.128,.162);
+      else box(pod,stripe,0,0,0,.378,.216,.182);
+      can(pod,nickel,0,-.069,0,.162,.201,.146,'y');
+    }
+    if(style===4||style===3){
+      plate(decks,panel,[[.04,-.228],[2.189,-.047],[2.189,.047],[.04,.228]],.354,.083).rotation.x=pi/2;
+      for(const s of pair)box(decks,stripe,-.14,.489,.213*s,1.344,.033,.061);
+    }
+    // Raised command neck, narrow T bridge, viewport slit and geodesic shields.
+    const bridge=mount(cab,-1.537,.802,0);
+    seats.push([-1.492,1.163,0,.966]);
+    const span=[.604,.724,.479,.68,.814,.611][house];
+    box(bridge,steel,0,.167,0,.348,.399,.389);
+    for(const s of pair){
+      box(bridge,panel,-.041,.146,s*.213,.238,.308,.077).rotation.x=s*.147;
+      box(bridge,nickel,.177,.181,s*.132,.053,.354,.062);
+    }
+    box(bridge,panel,0,.363,0,.263,.171,span*2);
+    box(bridge,coat,0,.451,0,.308,.041,span*2+.039);
+    box(bridge,gap,.141,.388,0,.022,.065,span*1.93);
+    for(let i=-11;i<=11;i++)box(bridge,i%4?led:windowsLit,.156,.384,span*i/12,.015,.018,span*.055);
+    for(const s of pair){
+      const node=mount(bridge,0,.468,s*span*.78);
+      can(node,steel,0,.036,0,.11,.078,.072,'y');
+      mesh(node,coat,new T.IcosahedronGeometry(house===2?.137:.102,1),0,.134,0);
+      rim(node,nickel,0,.121,0,.099,.009);
+      if(house===1||house===5)beam(node,steel,[0,.183,0],[0,.381,0],.013);
+    }
+    for(let j=-2;j<=2;j++)can(bridge,steel,0,.548,j*.064,.011,.171,.009,'y',6);
+    box(bridge,nickel,0,.611,0,.038,.033,.35);
+    if(house===3||house===4)box(bridge,stripe,0,.669,0,.112,.064,span*1.45);
+    const aft=part('engine');
+    for(const z of [-.909,0,.909]){
+      const q=1-Math.abs(z)*.165;
+      const node=mount(aft,stern,0,z);node.scale.setScalar(q);
+      const depth=.265+.027*v;
+      can(node,nickel,-.081,0,0,.323,.247,.362);
+      can(node,dark,-depth,0,0,.306,.217,.284);
+      can(node,hot,-depth-.12,0,0,.249,.038);
+      can(node,white,-depth-.142,0,0,.173,.012);
+      for(let i=0;i<3+v;i++)rim(node,i===2?stripe:alloy,-.207-.032*i,0,0,.302,.016,false);
+      motors.push([aft,stern-(depth+.16)*q,0,z,.263*q]);
+    }
+    for(const s of pair)for(const k of pair){
+      can(aft,dark,stern-.121,.198*s,.447*k,.104,.261);
+      can(aft,hot,stern-.25,.198*s,.447*k,.081,.033);
+    }
+    socket=[-.243,.677,0];
+  }
+  function twinIon(){
+    orb(base,steel,0,0,0,.721,.731,.735);
+    for(const s of pair){
+      const panelRoot=part('wings',0,0,s*1.592,s);
+      can(base,panel,0,0,s*.984,.165,1.132,.241,'z');
+      for(let j=0;j<6;j++)can(base,j%2?coat:steel,0,0,s*(.744+j*.144),.221+.029*j,.054,.227+.029*j,'z',8);
+      for(const k of pair)beam(base,steel,[0,.374*k,s*.516],[0,.143*k,s*1.382],.063);
+      const outline=[
+        [[0,2.05],[1.47,1.026],[1.47,-1.026],[0,-2.05],[-1.47,-1.026],[-1.47,1.026]],
+        [[-.94,1.49],[2.573,1.16],[.609,.168],[.609,-.168],[2.573,-1.16],[-.94,-1.49],[-1.57,0]],
+        [[-1.284,1.591],[1.344,1.591],[1.02,0],[1.344,-1.591],[-1.284,-1.591],[-1.663,0]],
+        [[0,2.39],[1.011,1.616],[1.043,-1.416],[0,-2.394],[-1.039,-1.568],[-1.182,1.686]],
+        [[-2.181,1.277],[.931,1.291],[1.756,.256],[1.756,-.256],[.931,-1.291],[-2.181,-1.277],[-1.062,0]],
+        [[-.755,1.911],[.755,1.911],[1.612,1.059],[1.612,-1.059],[.755,-1.911],[-.755,-1.911],[-1.612,-1.059],[-1.612,1.059]]
+      ][style].map(([x,y])=>[x,y,s*[0,-.427,.356,-.162,.27,-.131][style]*Math.abs(y)]);
+      for(let i=0;i<outline.length;i++){
+        const a=outline[i],b=outline[(i+1)%outline.length];
+        skin(panelRoot,recess,[[0,0,0],a,b]);
+        beam(panelRoot,panel,a,b,.076);
+        beam(panelRoot,nickel,[0,0,0],a,.051);
+        for(let j=1;j<=11;j++){
+          const p=j/12;
+          beam(panelRoot,dark,a.map(v=>v*p),b.map(v=>v*p),.011);
+        }
+        if(style===5)beam(panelRoot,stripe,a.map(v=>v*.91),b.map(v=>v*.91),.062);
+      }
+      can(panelRoot,steel,0,0,0,.503,.174,.503,'z',6);
+      can(panelRoot,panel,0,0,s*.12,.327,.107,.327,'z',6);
+      can(panelRoot,recess,0,0,s*.192,.171,.065,.171,'z',6);
+      drive(-.656,.009,s*.238,.147,.299,false);
+      weapon(.524,-.441,s*.224,.546);
+    }
+    const n=[8,6,12,5,4,10][house];
+    seats.push([.644,0,0,1]);
+    can(cab,steel,.572,0,0,.582,.217,.511);
+    can(cab,glass,.694,0,0,.478,.053,.451,'x',n);
+    rim(cab,panel,.699,0,0,.486,.053,false);
+    for(let j=0;j<n;j++){
+      const post=mount(cab,.739,0,0);post.rotation.x=2*pi*j/n;
+      box(post,nickel,0,.32,0,.056,.349,house===4?.081:.043);
+    }
+    can(cab,steel,.745,0,0,.182,.063,.174,'x',n);
+    can(cab,gap,.779,0,0,.132,.026,.132,'x',n);
+    if(house===2||house===5)rim(cab,stripe,.768,0,0,.351,.026,false);
+    can(base,nickel,0,.696,0,.291,.081,.213,'y',8);
+    socket=[0,.721,0];
+  }
   let socket=[-.72,.356,0];
   if(id===0){
     loft(base,coat,[[-2,0,.416,.354],[-.69,.014,.464,.407],[.397,0,.33,.289],[2.316,0,.154,.151]],8);
@@ -418,55 +861,12 @@ function assembleStarship(T,c,bot=null,mini=false){
     for(let j=0;j<6;j++)box(base,j%2?panel:steel,.707+j*.23,.245-.015*j,0,.025,.011,.176-.012*j).rotation.z=-.067;
     grill(base,-1.129,.38,0);
     socket=[-.718,.386,0];
-  }else if(id<=3){
-    const core=buildShip(T,id,null,{silver:coat,white:highlight,gray:steel,dark,black:gap,red:stripe,glass,light:amber,thrust:hot});
-    base.add(core);
-    if(id===1){
-      canopy(1.682,.257,1.239,.91);
-      for(const s of pair){
-        weapon(-.41,.03,s*1.949,.56);
-        drive(-1.799,.028,s*.758,.179,.472,false);
-        wing(s,0,.188,0,1.49,1.963,-.54,.682,.299,false,false);
-        for(let j=0;j<5;j++)box(base,j%2?panel:stripe,.76+.298*j,.165,s*.298,.117,.021,.115);
-      }
-      for(let j=-6;j<=6;j++){
-        const a=j*.18;
-        box(base,hot,-.46-1.826*Math.cos(a),0,1.826*Math.sin(a),.046,.142,.326).rotation.y=a;
-      }
-      socket=[-.273,.476,0];
-    }else if(id===2){
-      canopy(.273,.412,0,.981);
-      for(const s of pair){
-        drive(-.655,.01,s*.261,.14,.32,false);
-        weapon(.534,-.424,s*.249,.592);
-        const p=part('wings',0,0,s*1.715,s);
-        for(let j=0;j<6;j++){
-          const q=mount(p,0,0,0);q.rotation.z=j*pi/3;
-          box(q,stripe,0,.455,0,.114,.57,.076);
-        }
-        can(p,coat,0,0,0,.401,.079,.401,'z',6);
-        can(p,trim,0,0,s*.048,.276,.061,.276,'z',6);
-        can(p,dark,0,0,s*.088,.134,.042,.134,'z',6);
-        if(style)for(const k of pair){
-          const fin=mount(p,0,k*1.235,0);fin.rotation.x=k*s*[0,.593,-.44,1.221,.67,-.335][style];
-          const dx=[0,2.59,1.97,.54,-2.31,1.59][style];
-          const dz=[0,.59,1.12,1.74,.768,.938][style]*s;
-          plate(fin,coat,[[-1,0],[1,0],[dx+.19,dz],[dx-(style===5?2.91:.616),dz]],0,.137);
-          beam(fin,stripe,[.939,0,0],[dx+.16,0,dz],.103);
-          if(style===2)beam(fin,steel,[-.918,0,0],[-1.68,0,dz],.151);
-          if(style===5)for(let j=0;j<5;j++)box(fin,dark,j*.45-.81,0,dz*.61,.186,.189,.713);
-        }
-      }
-      socket=[-.041,.656,0];
-    }else{
-      for(const s of pair){
-        drive(-1.94,.015,s*.763,.241,.414,false);
-        weapon(-.721,.448,s*.841,.724);
-        wing(s,.066,-1.33,.008,1.071,1.746,-.341,.695,1.233,false,false);
-      }
-      canopy(-1.289,1.472,0,.774);
-      box(cab,glass,-1.1,1.407,0,.072,.146,1.194);socket=[-.284,.639,0];
-    }
+  }else if(id===1){
+    freighter();
+  }else if(id===2){
+    twinIon();
+  }else if(id===3){
+    destroyer();
   }else if(id===4||id===6){
     const jedi=id===6;
     plate(base,coat,[[-1.562,-1.427],[2.356,-(jedi?.062:.596)],[2.356,jedi?.062:.596],[-1.562,1.427]],0,.299);
@@ -566,6 +966,95 @@ function assembleStarship(T,c,bot=null,mini=false){
     }
     socket=[-.962,.801,0];
   }
+  // A separate assembly lets the owner inspect the upgrade as a unit.
+  if(compatiblePart(c.special,id)){
+    const addon=part('special');
+    const aureate=material(0xe6a13d,.233,.71),ruby=material(0xbe241e);
+    const cyan=lamp(0x59efff);
+    if(c.special===3)sensor(addon,-1.448,.389,0,1.32,1);
+    if(c.special===4){
+      const pod=mount(addon,2.154,0,0);
+      can(pod,panel,.12,0,0,.23,1.116,.212,'x',8);
+      for(let j=0;j<4;j++)can(pod,j===1?brass:steel,j*.184-.068,0,0,.254,.061,.249,'x',8);
+      can(pod,ice,.679,0,0,.16,.041);
+      can(pod,steel,.717,0,0,.111,.056);
+    }
+    if(c.special===12)for(const z of [-.71,0,.71]){
+      const p=mount(addon,-1.974,.748-.199*Math.abs(z),z);
+      can(p,steel,0,0,0,.176,.762);
+      for(let j=0;j<5;j++)can(p,j%2?hot:aureate,-.31+j*.139,0,0,.199,.074);
+      can(p,cyan,-.394,0,0,.133,.034);
+    }
+    for(const s of pair){
+      if(c.special===1){
+        const aux=mount(addon,-1.486,-.116,s*.961);
+        beam(aux,steel,[0,0,0],[.35,.141,-s*.51],.075);
+        can(aux,panel,0,0,0,.226,1.307,.141);
+        for(let j=0;j<4;j++)can(aux,j%2?cyan:steel,-.564+j*.122,0,0,.236,.079);
+        can(aux,ice,-.696,0,0,.19,.081);
+      }
+      if(c.special===2)for(const k of pair){
+        const g=sections.find(e=>e.type==='engine'&&Math.sign(e.z)===s&&Math.sign(e.y)===k).g;
+        can(g,aureate,.051,0,0,.289,.541);
+        for(let j=0;j<4;j++)can(g,j===1?amber:dark,-.116+j*.092,0,0,.296,.036);
+        const vane=mount(g,-.139,k*.221,0);vane.rotation.x=-k*s*1.19;
+        plate(vane,aureate,[[-.46,0],[.263,0],[-.211,s*.413],[-.635,s*.437]],0,.053);
+      }
+      if(c.special===5)sensor(addon,-.846,.314,s*1.022,1.43,1);
+      if(c.special===6)for(const d of [-1,1]){
+        const p=mount(addon,-.672,.312,s*(1.624+.162*d));
+        can(p,aureate,0,0,0,.148,.779);
+        for(let j=0;j<4;j++)can(p,dark,-.316+j*.21,0,0,.164,.042);
+      }
+      if(c.special===7)for(const k of pair){
+        const fin=mount(addon,0,k*.754,s*1.605);fin.rotation.x=-k*s*.69;
+        plate(fin,steel,[[-.414,0],[.279,0],[1.909,s*1.39],[.889,s*1.244]],0,.14);
+        beam(fin,ruby,[.283,0,0],[1.911,0,s*1.389],.093);
+      }
+      if(c.special===8){
+        if(s===1)rim(addon,ruby,.573,0,0,.561,.073,false);
+        can(addon,ruby,0,0,s*.884,.266,.34,.293,'z');
+      }
+      if(c.special===9){
+        const p=mount(addon,0,0,s*1.809);p.rotation.x=pi/2;
+        can(p,steel,0,0,0,.722,.187,.722,'y',8);
+        for(let j=0;j<3;j++)rim(p,j%2?brass:hot,0,s*.104,0,.584-j*.152,.044);
+      }
+      if(c.special===10){
+        const p=mount(addon,.432,.203,s*1.476);
+        orb(p,steel,0,0,0,.103,.103,.103);
+        can(p,steel,0,0,0,.039,.438,.039,'z');
+        can(p,recess,.082,0,0,.067,.025,.064,'x',8);
+        rim(p,alloy,.097,0,0,.058,.009,false);
+        can(p,ice,.098,0,0,.026,.007,.026,'x',8);
+        for(const k of pair)orb(p,ruby,.08,-.052,k*.042,.012,.012,.012);
+        for(const k of pair){
+          can(p,recess,0,0,k*.217,.298,.047,.293,'z',6);
+          can(p,panel,0,0,k*.241,.084,.021,.084,'z',6);
+          for(let j=0;j<6;j++){
+            const edge=a=>[.288*Math.sin(a*pi/3),.288*Math.cos(a*pi/3),k*.241];
+            beam(p,alloy,edge(j),edge(j+1),.011);
+            beam(p,steel,[0,0,k*.241],edge(j),.008);
+          }
+        }
+      }
+      if(c.special===11){
+        const p=mount(addon,-1.658,.673,s*.759);
+        can(p,steel,0,.131,0,.141,.577,.067,'y',8);
+        can(p,brass,0,.521,0,.054,.416,.023,'y');
+        orb(p,amber,0,.756,0,.044,.044,.044);
+        for(let j=0;j<4;j++)box(p,j===1?cyan:panel,0,.231+j*.093,0,.356,.043,.124);
+      }
+      if(c.special===13||c.special===14&&s>0){
+        const p=mount(addon,1.29,.963,s*1.846);
+        orb(p,steel,0,0,0,.189,.199,.189);
+        rim(p,cyan,0,0,0,.214,.028);
+        can(p,gap,.167,0,0,.103,.074);can(p,ice,.206,0,0,.058,.021);
+        if(c.special===14)orb(p,new T.MeshBasicMaterial({color:0x42d4ff,transparent:true,opacity:.22}),0,0,0,.397,.397,.397);
+        else for(const k of pair)box(p,aureate,0,0,k*.278,.263,.043,.25);
+      }
+    }
+  }
   // Fairings and service ports on the long forward fuselages.
   if(id===0||id===8||id===6||id===4){
     const long=id===0;
@@ -592,7 +1081,7 @@ function assembleStarship(T,c,bot=null,mini=false){
     }
   }
   // Cowl fasteners, recessed access hatches, conduits and paired locator lamps.
-  for(const {g,type} of sections)if(type==='engine'){
+  for(const {g,type} of sections)if(type==='engine'&&g.userData.driveLength){
     const body=g.children[0].geometry.parameters;
     const x=body.height*.221,r=body.radiusTop;
     for(let j=0;j<4;j++){
@@ -603,7 +1092,7 @@ function assembleStarship(T,c,bot=null,mini=false){
       can(plate,trim,-x*.96,r,.069,.014,x*.914);
     }
   }
-  for(const s of pair){
+  if(!signature)for(const s of pair){
     const hinge=mount(base,socket[0],socket[1]-.014,socket[2]+s*.191);
     can(hinge,steel,0,0,0,.044,.312);
     for(let i=0;i<5;i++)can(hinge,i===2?trim:dark,i*.054-.108,0,0,.049,.026);
@@ -616,7 +1105,7 @@ function assembleStarship(T,c,bot=null,mini=false){
   }
   // Panel seams in local space stay fixed to each moving assembly.
   if(!mini){
-    for(const m of [coat,panel,highlight,stripe,steel]){
+    for(const m of [coat,panel,highlight,stripe,steel,chalk,nickel]){
       m.onBeforeCompile=program=>{
         program.vertexShader='varying vec3 localHull;\n'+program.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalHull=position;');
         program.fragmentShader='varying vec3 localHull;\n'+program.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -631,6 +1120,14 @@ function assembleStarship(T,c,bot=null,mini=false){
           float rivet=1.-smoothstep(.006,.014+aa,length(min(tile,1.-tile)*vec2(1.,.55)-.038));
           diffuseColor.rgb*=.907+.119*panelVariation-(.468*edge+.43*rivet)/(1.+aa*32.);
           diffuseColor.rgb+=vec3(.058)*(1.-smoothstep(.002,.008+aa,abs(seam-.014)))/(1.+aa*32.);
+          if(${signature?'true':'false'}){
+            vec2 plates=uv*vec2(4.2,2.6);
+            vec2 lc=fract(plates);
+            float edgeDist=min(min(lc.x,1.-lc.x),min(lc.y,1.-lc.y));
+            float level=fract(sin(dot(floor(plates),vec2(47.87,53.687)))*4196.71);
+            float gapLine=(1.-smoothstep(0.,.034+aa,edgeDist))/(1.+aa*7.);
+            diffuseColor.rgb*=.732+.376*level-.427*gapLine;
+          }
           vec3 cell=floor(localHull*vec3(89.,240.,192.));
           float grit=fract(sin(dot(cell,vec3(12.993,6.125,37.829)))*4237.53);
           diffuseColor.rgb*=1.-${['0.0','0.17','0.51'][c.wear]}*(.35*grit+step(.976,grit));`);
@@ -647,6 +1144,7 @@ function assembleStarship(T,c,bot=null,mini=false){
     const zone=new T.Group();ship.add(zone);
     passenger=createDroidModel(null,null,bot);
     const s=c.crew>=4?.239:.115;
+    if(signature&&c.crew<=2)zone.visible=false;
     if(c.crew===3)passenger.traverse(o=>{
       if(o.isMesh){o.material.transparent=true;o.material.opacity=.66;o.material.color.set(0x76eaff);o.material.emissive?.set(0x114466)}
     });
@@ -684,6 +1182,7 @@ function assembleStarship(T,c,bot=null,mini=false){
         can(fin,hot,-.453,0,side*.388,.072,.039);
       }
     }
+    if(!zone.visible)zone.scale.setScalar(.01);
     sockets.push([zone,zone.position.y]);
   }
   if(!mini&&motors.length){
@@ -702,7 +1201,7 @@ function assembleStarship(T,c,bot=null,mini=false){
   function animate(t,key='',gap=0,burn=.04,fold=0){
     for(const {g,x,y,z,type,side} of sections){
       const move=key===type?gap:0;
-      g.position.set(x-(type==='engine'?move*1.45:0),y+(type==='cockpit'?move*.91:0),z+(type==='guns'?move*.6*side:0));
+      g.position.set(x-(type==='engine'?move*1.45:0),y+(['cockpit','special'].includes(type)?move*.91:0),z+(type==='guns'?move*.6*side:type==='wings'&&signature?move*.47*side:0));
     }
     for(const {set,angle,sign,y,inner} of joints){
       const stowed=id===0||id===8?angle*.07:id===10?1.39:id===5||id===7||id===9?.82:1.08;
