@@ -170,3 +170,21 @@
 
 #craft-label{max-width:94%}
 #ship-title{overflow:hidden;text-overflow:ellipsis}
+#volley{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#bridge-controls{position:absolute;left:13%;right:13%;display:flex;justify-content:space-between;align-items:center}
+#bridge-controls button{border:1px solid #72e9ffb8;border-radius:6px;padding:0 4px;color:#c5f8ff;letter-spacing:.07em;background:#031521d9;font:700 clamp(12px,2.85vw,16px) Rajdhani,sans-serif;text-transform:uppercase;width:21%;height:100%;max-height:50px;box-shadow:0 0 12px #32eff74a}
+#bridge-controls [aria-pressed=true]{background:#a2f4ff;color:#031720;box-shadow:0 0 15px #46d9ffba}
+#flight-stats{background:#030b14a8;border-radius:5px;padding:3px 7px;text-align:center}
+#flight-stats:empty{visibility:hidden}
+@media(max-height:520px) and (orientation:landscape){
+  #bridge-controls{transform:translateY(-50%);left:16%;right:16%}
+  #bridge-controls button{max-height:33px}
+  #fire-ship{bottom:3px;min-height:36px;font-size:12px}
+}
+#shipyard.inspecting #craft-label{visibility:hidden}
+#shipyard.inspecting #drydock header{background:linear-gradient(to bottom,#020914cc,transparent);border-radius:10px;text-shadow:0 1px 6px #000}
+@media(max-height:560px) and (orientation:landscape){
+  #sortie:has(#bridge-controls:not([hidden])) #flight-stats{position:static;transform:none}
+}
+#bridge-controls button{background:#022132a1;text-shadow:0 1px 4px #00141e}
+#bridge-controls [aria-pressed=true]{background:#6bd8f0d9;text-shadow:none}

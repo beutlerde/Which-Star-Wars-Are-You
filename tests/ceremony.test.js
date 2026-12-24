@@ -337,6 +337,7 @@ test('all 13 hangar hulls assemble into finite 3D models with movable parts and 
       const craft = { ...newStarship(hull), wings: i, engine: i, guns: i, cockpit: i };
       const model = assembleStarship(T, craft, null, true);
       assert.ok(model.motors.length > 0, name);
+      assert.ok(model.seats.length > 0 && model.muzzles.length > 0, name);
       for (const fold of [0, 1]) {
         model.animate(0.5, 'wings', 0.25, 0.9, fold);
         const bounds = new T.Box3().setFromObject(model.ship, true);
@@ -361,4 +362,32 @@ test('each of six flight lessons gets harder to rank 12 with optional assistance
     }
     assert.deepEqual(flightRules(i, 11), flightRules(i, 100));
   });
+});
+
+test('each hangar part has six different shapes even without paint or lighting', () => {
+  const T = vm.runInNewContext(readFileSync(resolve(root, 'vendor/three.min.js'), 'utf8') + '\n;THREE');
+  const keys = ['wings', 'engine', 'cockpit', 'guns'];
+  const shapes = Object.fromEntries(keys.map(k => [k, new Set()]));
+  for (let i = 0; i < 6; i++) {
+    const model = assembleStarship(T, { ...newStarship(), wings:i, engine:i, cockpit:i, guns:i }, null, true);
+    for (const key of keys) {
+      const section = model.sections.find(item => item.type === key);
+      const positions = section.g.children.flatMap(m => Array.from(m.geometry.attributes.position.array));
+      assert.ok(positions.length && positions.every(Number.isFinite));
+      shapes[key].add(positions.join(','));
+    }
+    const barrels = [1, 2, 1, 4, 6, 1][i];
+    assert.equal(model.muzzles.length, barrels * 4);
+    assert.equal(model.motors.length, 4 * [1, 1, 1, 2, 3, 1][i]);
+    for (const [barrel, x, y, z] of model.muzzles) {
+      assert.ok(model.sections.some(section => section.g === barrel && section.type === 'guns'));
+      const at = () => barrel.localToWorld(new T.Vector3(x, y, z));
+      const before = at();
+      model.animate(.5, '', 0, 0, 1);
+      assert.ok(Number.isFinite(at().length()));
+      assert.ok(before.distanceTo(at()) > .1);
+      model.animate(.5, '', 0, 0, 0);
+    }
+  }
+  keys.forEach(key => assert.equal(shapes[key].size, 6, key));
 });

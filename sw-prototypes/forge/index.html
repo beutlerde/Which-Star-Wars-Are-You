@@ -175,6 +175,7 @@
     <section id="drydock" aria-label="Starship workbench">
       <div id="keel-shadow"></div>
       <canvas id="vessel" tabindex="0" aria-label="Your ship. Drag to turn it or pinch to zoom. Arrow keys rotate."></canvas>
+      <canvas id="volley" hidden aria-hidden="true"></canvas>
       <header>
         <h1><span data-icon="ship"></span>Starship Hangar</h1>
         <div class="utilities">
@@ -212,6 +213,9 @@
     <div id="launch-status" role="status"></div>
     <section id="sortie" hidden aria-label="Flight training">
       <canvas id="spaceflight" tabindex="0" aria-label="Drag to steer your ship or use the arrow keys"></canvas>
+      <div id="bridge-controls" hidden>
+        <button>Scan</button><button>Crew</button><button>Jump</button>
+      </div>
       <div id="flight-top">
         <button class="outline" id="back-dock">Hangar</button>
         <div id="flight-stats" aria-live="polite"></div>

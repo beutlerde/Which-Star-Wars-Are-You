@@ -86,7 +86,79 @@ function yardRenderer(canvas){
       flat.beginPath();flat.moveTo(a[0],a[1]);flat.lineTo(b[0],b[1]);flat.lineTo(c[0],c[1]);flat.closePath();flat.fill();flat.stroke();
     }
   }
-  function draw(w,h,{yaw,pitch,zoom,roll=-.09,t=0,key,travel=0,burn,fold=0,launch=0}){
+  // The preview projects each moving barrel's own muzzle through the ship camera.
+  const pulse=$('volley'),fx=pulse.getContext('2d');
+  function fireEffect(age,w,h){
+    if(age==null){if(!pulse.hidden)pulse.hidden=true;return}
+    pulse.hidden=false;
+    const c=hangarData.craft,kind=c.guns;
+    const d=Math.min(2,devicePixelRatio||1);
+    if(pulse.width!==Math.round(w*d)||pulse.height!==Math.round(h*d)){
+      pulse.width=Math.round(w*d);pulse.height=Math.round(h*d);
+    }
+    fx.setTransform(d,0,0,d,0,0);fx.clearRect(0,0,w,h);
+    const color=['#ff463a','#46ffac','#47caff','#ffb034','#ff7438','#7beaff'][kind];
+    fx.globalAlpha=1;fx.lineCap='round';fx.shadowColor=color;fx.shadowBlur=13;
+    const point=(g,x,y,z)=>{
+      const v=new T.Vector3(x,y,z).applyMatrix4(g.matrixWorld).project(view);
+      return [(1+v.x)*w/2,(1-v.y)*h/2];
+    };
+    function blast(x,y,r,alpha){
+      const grad=fx.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,'#fff');grad.addColorStop(.19,color);grad.addColorStop(1,color+'00');
+      fx.globalAlpha=alpha;fx.fillStyle=grad;fx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    if(kind===5){
+      const k=age/1.52,r=Math.min(w,h)*(.18+.34*Math.min(1,k*4));
+      fx.save();fx.translate(w/2,h*.45);fx.scale(1,.68);fx.globalAlpha=Math.min(1,(1-k)*2);
+      const bubble=fx.createRadialGradient(0,0,0,0,0,r);
+      bubble.addColorStop(0,'#30c8ff00');bubble.addColorStop(.87,'#30c8ff27');bubble.addColorStop(1,'#70eaff94');
+      fx.fillStyle=bubble;fx.strokeStyle=color;fx.lineWidth=1.7;
+      fx.beginPath();fx.arc(0,0,r,0,Math.PI*2);fx.fill();fx.stroke();fx.restore();
+      return;
+    }
+    const interval=[.44,.33,.55,.172,.248][kind],count=[3,4,2,7,5][kind];
+    for(const [i,[g,x,y,z]] of obj.muzzles.entries()){
+      const [mx,my]=point(g,x,y,z),[dx,dy]=point(g,x+.47,y,z);
+      if(![mx,my,dx,dy].every(Number.isFinite))continue;
+      blast(mx,my,kind===4?6:10,Math.min(.75,(1.51-age)*2));
+      for(let j=0;j<count;j++){
+        if(kind===4&&i%6!==j%6||kind===3&&i%4!==j%4)continue;
+        const p=(age-j*interval-(kind===1?i%2*.11:0))/.45;
+        if(p<0||p>=1)continue;
+        const dist=Math.max(.1,Math.hypot(dx-mx,dy-my)),vx=(dx-mx)/dist,vy=(dy-my)/dist;
+        const len=(kind===4?.47:1)*p*w*1.13,tail=Math.max(0,len-w*(kind===4?.09:.251));
+        if(p<.46)blast(mx,my,21,1-p/.46);
+        fx.globalAlpha=Math.min(1,3*(1-p));
+        for(const [width,tone] of [[kind===2?10:6,color],[2.2,'white']]){
+          fx.lineWidth=width;fx.strokeStyle=tone;fx.beginPath();fx.moveTo(mx+vx*tail,my+vy*tail);
+          fx.lineTo(mx+vx*len,my+vy*len);fx.stroke();
+        }
+        if(kind===4)blast(mx+vx*len,my+vy*len,16,1-p);
+      }
+    }
+  }
+  function closeUp(type){
+    const g=obj.sections.filter(item=>item.type===type).sort((a,b)=>b.z+b.y-a.z-a.y)[0]?.g;
+    if(!g)return;
+    if(type==='cockpit'){
+      const [x,y,z,size]=obj.seats[0];
+      return {g,at:new T.Vector3(x,y,z),span:size*1.96};
+    }
+    if(type==='engine'&&[5,7].includes(hangarData.craft.hull)){
+      const [,end]=obj.motors.find(([mount])=>mount===g);
+      const l=g.userData.driveLength;
+      return {g,at:new T.Vector3((end+l*.27)/2,0,0),span:l*1.91};
+    }
+    const bounds=new T.Box3().makeEmpty();
+    for(const m of g.children)if(m.isMesh&&m.material!==undefined){
+      if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
+      m.updateMatrix();bounds.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrix));
+    }
+    const dim=bounds.getSize(new T.Vector3());
+    return {g,at:bounds.getCenter(new T.Vector3()),span:Math.max(dim.x,dim.y,dim.z)*1.62};
+  }
+  function draw(w,h,{detail,amount,shot,yaw,pitch,zoom,roll=-.09,t=0,key,travel=0,burn,fold=0,launch=0}){
     if(!obj||!w||!h)return;
     if(width!==w||height!==h){
       width=w;height=h;
@@ -109,11 +181,32 @@ function yardRenderer(canvas){
       rig.rotation.copy(rotation);obj.animate(t,key,travel,burn,fold);
     }
     const lift=!reduced.matches&&engine?.032*Math.sin(t*1.67):0;
-    view.aspect=w/h;view.position.set(0,0,old.dist/zoom);
+    const off=old.offset.clone();
+    let distance=old.dist;
+    if(!detail&&key==='wings'&&!launch){
+      distance*=h/w>.79?1.181:1.076;
+    }
+    if(detail&&amount){
+      old[detail]??=closeUp(detail);
+      const focus=old[detail];
+      if(focus){
+        const at=focus.at.clone().applyQuaternion(focus.g.quaternion).add(focus.g.position).sub(center).applyQuaternion(rig.quaternion);
+        off.lerp(at,amount);
+        distance+=(focus.span*2.12*Math.max(1.04,h/w)+at.z-distance)*amount;
+      }
+    }
+    view.aspect=w/h;view.position.set(0,0,distance/zoom);
     view.updateProjectionMatrix();
-    const off=old.offset;
+
     rig.position.set(-off.x,-off.y+lift+(h<330?.033:.022)*view.position.z+launch*.94,-launch*launch*52);
-    if(engine)engine.render(scene,view);else project();
+    if(engine)engine.render(scene,view);
+    else{
+      // Reuse the expensive software projection while only the volley is moving.
+      const poseKey=[yaw,pitch,roll,zoom,fold,launch,travel,amount,key,detail].join(',');
+      if(shot==null||old.still!==poseKey)project();
+      old.still=poseKey;
+    }
+    fireEffect(shot,w,h);
   }
   // Photograph the fitted parts or passenger with the same lights as the workbench.
   function portrait(crew=false){
@@ -151,6 +244,33 @@ function createHangar(getBot){
     const el=document.createElement('button');el.type='button';el.className=cls;el.textContent=name;el.onclick=action;
     if(symbol)el.insertAdjacentHTML('afterbegin',icon(symbol));parent.append(el);return el;
   }
+  let shotAt=null,detail='',focusStart=0;
+  const inspectable=['engine','cockpit','guns'];
+  function aimPart(k,close){
+    detail=close?k:'';
+    focusStart=performance.now();from=pose;spinStart=focusStart;
+    pose={...factoryPose(),yaw:k==='engine'?2.21:k==='cockpit'?-.658:k==='guns'?-.31:k==='wings'?(state.craft.hull===2?-.906:-.424):factoryPose().yaw,
+      pitch:k==='crew'?.746:k==='wings'?(state.craft.wings===3?.595:1.048):k==='guns'?.23:.398};
+    if(k==='wings'){folded=false;change='wings'}
+    if(k==='guns'&&[2,5,9,11].includes(state.craft.hull))pose.pitch=-.29;
+    if(state.craft.hull===2){
+      if(k==='engine')pose.yaw=1.95;
+      if(k==='guns')pose.yaw=close?-1.06:-.81;
+      if(k==='cockpit')pose.yaw=-1.09;
+    }
+    if(k==='guns'&&close&&[5,7,9,11].includes(state.craft.hull)){
+      pose.pitch=-.495;pose.yaw=-.648;
+    }
+    cue();
+  }
+  function shoot(){
+    shotAt=performance.now();change='';from=null;
+    aimPart('guns',false);shotAt+=reduced.matches?0:420;show('guns');
+    const kind=state.craft.guns;
+    const period=[.44,.33,.55,.172,.248,.6][kind];
+    for(let i=0;i<[3,4,2,7,5,1][kind];i++)sounds.sample(kind===5?'surge':'arc',.135,[1.65,1.94,1.16,2.21,1.37,1.17][kind],Math.max(0,(shotAt-performance.now())/1000)+i*period);
+    cue();
+  }
   function factoryPose(){
     return {yaw:state.craft.hull===2?-1.05:-.704,pitch:.497,zoom:1};
   }
@@ -160,7 +280,7 @@ function createHangar(getBot){
   function tick(now){
     frame=0;
     if(yard.hidden||flight||document.hidden)return;
-    const still=reduced.matches,duration=still?1:clamp((now-spinStart)/1190,0,1);
+    const still=reduced.matches||renderer.flat&&shotAt!==null,duration=still?1:clamp((now-spinStart)/1190,0,1);
     const launch=launchAt?clamp((now-launchAt)/(still?200:2230),0,1):0;
     const v=pose;
     const ease=n=>n*n*(3-2*n);
@@ -169,14 +289,17 @@ function createHangar(getBot){
     const heat=launch?Math.min(1,.1+launch*3):change==='engine'?.1+Math.sin(Math.PI*duration):.045;
     const x=from&&duration<1?1-ease(Math.min(duration*1.67,1)):0;
     const yaw=v.yaw+(from?from.yaw-v.yaw:0)*x,pitch=v.pitch+(from?from.pitch-v.pitch:0)*x;
+    const age=shotAt===null?null:(now-shotAt)/1000;
+    if(age>=1.51)shotAt=null;
     renderer.draw(canvas.clientWidth,canvas.clientHeight,{
+      detail,amount:(1-aim)*(still?1:ease(clamp((now-focusStart)/710,0,1))),shot:shotAt!==null&&age>=0?age:null,
       yaw:yaw+(Math.PI/2-yaw)*aim,pitch:pitch+(.181-pitch)*aim,
       zoom:v.zoom+(1-v.zoom)*aim,launch:still?0:Math.max(0,(launch-.47)*2.06),burn:heat,
       roll:-.103*(1-aim)+(change==='paint'?.079*Math.sin(2*Math.PI*duration):0),
       t:still?0:now/1000,fold:extension*(1-aim),key:change,travel:(1-Math.min(1,duration*1.9))**2
     });
     if(launch>=1){launchAt=null;openFlight(false);return}
-    if(launch||duration<1)cue();
+    if(launch||duration<1||shotAt!==null)cue();
     else if(!renderer.flat&&!still)idle=setTimeout(cue,48);
   }
   function updateTools(){
@@ -190,14 +313,9 @@ function createHangar(getBot){
   function rebuild(part=''){
     const c=state.craft;
     renderer.rebuild(c,getBot());change=part;spinStart=performance.now();
-    from=null;
+    from=null;detail='';shotAt=null;
     if(part==='hull'||!pose||!part){pose=factoryPose();folded=false}
-    else if(part==='engine'||part==='cockpit'||part==='crew'||part==='guns'||part==='paint'||part==='wings'){
-      from=pose;
-      pose={...factoryPose(),yaw:part==='engine'?2.339:part==='cockpit'?-1.016:factoryPose().yaw,
-        pitch:part==='crew'?.746:part==='wings'?.616:.428};
-      if(part==='wings')folded=false;
-    }
+    else aimPart(part,inspectable.includes(part));
     updateTools();cue();
   }
   function commit(c,part=''){
@@ -245,8 +363,8 @@ function createHangar(getBot){
   function cabinMenu(){
     modal('Cockpit interior');
     let {seat,ornament}=state.craft;
-    content.append('Seat and console');choices(['Graphite','Leather','Ivory'],seat,i=>seat=i);
-    content.append('Dashboard');choices(['Radar','Crystal','Trophy'],ornament,i=>ornament=i);
+    content.append('Canopy trim');choices(['Graphite','Leather','Ivory'],seat,i=>seat=i);
+    content.append('Dashboard display');choices(['Radar','Crystal','Trophy'],ornament,i=>ornament=i);
     button(content,'Step inside',()=>{dialog.close();commit({...state.craft,seat,ornament});openFlight(true)},'primary');
   }
   function saveMenu(){
@@ -312,10 +430,19 @@ function createHangar(getBot){
     b.setAttribute('aria-pressed',state.craft[k]===i&&!(k==='paint'&&state.craft.colors));
   }
   function show(k,start){
+    if(key!==k){
+      shotAt=null;change='';
+      if(inspectable.includes(k)||k==='wings')aimPart(k,inspectable.includes(k));
+      else if(detail||key==='wings'||key==='guns'){detail='';pose=factoryPose();from=null;cue()}
+    }
+    yard.classList.toggle('inspecting',!!detail);
     key=k;row.replaceChildren();cards.replaceChildren();
     const opts=shipParts[k],n=opts.length;
     page=start??Math.min(Math.floor(state.craft[k]/6)*6,n-6);
     [...$('craft-tabs').children].forEach((el,i)=>el.setAttribute('aria-pressed',keys[i]===k));
+    const inspect=()=>button(row,detail?'Whole ship':'Close-up',()=>{
+      change='';shotAt=null;aimPart(k,!detail);show(k);
+    },'outline',detail?'ship':'magnify');
     if(n>6){
       const prev=button(row,'',()=>show(k,page?Math.floor((page-1)/6)*6:n-6),'round','previous');
       prev.setAttribute('aria-label','Previous options');
@@ -332,13 +459,18 @@ function createHangar(getBot){
       row.append(state.craft.crew?getBot().name+' · '+opts[state.craft.crew]:'Flying solo');
       button(row,'Droid Bay',()=>location.hash='droid','outline','head');
     }else if(k==='cockpit'){
-      row.append('Canopy glass');button(row,'Interior',cabinMenu,'outline','cockpit');
+      button(row,'Interior',cabinMenu,'outline','cockpit');inspect();
     }else if(k==='wings'){
-      row.append('Choose a wing style');
+      row.append(['Standard span','Forward sweep','Forked tips','Vertical fins','Swept back','Plated shields'][state.craft.wings]);
       if(![2].includes(state.craft.hull))button(row,folded?'Open wings':'Fold wings',()=>{
         folded=!folded;change='wings';spinStart=performance.now();from=null;cue();show(k);sounds.sample('servo',.21,.94);
       },'outline','wings');
-    }else row.append(k==='engine'?'Tap an engine to test the thrust':'Choose your defense');
+    }else if(k==='guns'){
+      button(row,state.craft.guns===5?'Test shield':'Test fire',shoot,'outline','optic');inspect();
+    }else{
+      button(row,'Test thrust',()=>{change='engine';spinStart=performance.now();from=null;sounds.sample('launch',.35);cue()},'outline','drive');
+      inspect();
+    }
     for(let i=page;i<Math.min(n,page+6);i++)card(cards,k,i);
   }
   keys.forEach((k,i)=>button($('craft-tabs'),labels[i],()=>show(k),'',symbols[i]));
@@ -355,7 +487,7 @@ function createHangar(getBot){
     from=null;pose.pitch=clamp(pose.pitch,-1.46,1.46);
     pose.zoom=clamp(pose.zoom,.59,2.6);pose.yaw%=2*Math.PI;cue();
   }
-  $('align-ship').onclick=()=>{pose=factoryPose();adjust()};
+  $('align-ship').onclick=()=>{detail='';pose=factoryPose();adjust();show(key)};
   $('zoom-ship').onclick=()=>{pose.zoom=pose.zoom>1?1:1.73;adjust()};
   const distance=()=>{const [a,b]=touches.values();return Math.hypot(a.x-b.x,a.y-b.y)};
   canvas.onpointerdown=e=>{
@@ -391,6 +523,7 @@ function createHangar(getBot){
   $('cab-view').onclick=()=>openFlight(true);
   $('take-off').onclick=()=>{
     if(launchAt)return;
+    shotAt=null;
     state.assigned=true;persistHangar();launchAt=performance.now();
     $('drydock').inert=$('dock-deck').inert=true;
     $('launch-status').textContent=(getBot().pilot||'Captain')+' · Cleared for launch';
