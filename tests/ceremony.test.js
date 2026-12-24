@@ -7,10 +7,10 @@ const vm = require('node:vm');
 const root = resolve(__dirname, '../sw-prototypes/forge');
 const code = ['catalog.js', 'rewards.js', 'journey.js', 'challenges.js', 'ships.js', 'droid-model.js', 'model.js', 'starcraft.js', 'flight.js', 'hangar.js'].map(file => readFileSync(resolve(root, file), 'utf8')).join('\n');
 const { journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
-  rareParts, earnedPart, compatiblePart, buyPart, flightPayout, partList, hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
+  flightPanels, cabinTile, rareParts, earnedPart, compatiblePart, buyPart, flightPayout, partList, hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
   droidDesign, droidEdits, factoryDesign, pendingLesson, forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts } = vm.runInNewContext(
   code + `\n({ journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
-  rareParts, earnedPart, compatiblePart, buyPart, flightPayout, partList, hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
+  flightPanels, cabinTile, rareParts, earnedPart, compatiblePart, buyPart, flightPayout, partList, hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
   droidDesign, droidEdits, factoryDesign, pendingLesson, forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts })`,
   { asset: path => path }
 );
@@ -449,4 +449,25 @@ test('each flagship choice has artwork and all 14 rare fittings render', () => {
     const bounds = new T.Box3().setFromObject(model.ship, true);
     assert.ok(bounds.getSize(new T.Vector3()).toArray().every(n => n > 0 && Number.isFinite(n)), item.name);
   });
+});
+
+test('each hull has its own dashboard artwork, live instrument and boarding view', () => {
+  const panels = new Set(), cabins = new Set(), instruments = new Set();
+  assert.equal(flightPanels.length, hullCatalog.length);
+  hullCatalog.forEach(([name], hull) => {
+    const {sheet, row:[start,end], radar, screen, dial} = flightPanels[hull];
+    const tile = cabinTile(hull);
+    for (const file of [sheet, tile.sheet]) {
+      assert.ok(statSync(resolve(root, 'art/' + file + '.webp')).size > 0, name);
+    }
+    assert.ok(start >= 0 && end > start && end <= (sheet === 'bridge' ? 887 : 1536), name);
+    assert.ok(tile.col >= 0 && tile.col < tile.n && tile.row >= 0 && tile.row < tile.n, name);
+    for (const [x,y,r] of [radar,screen]) {
+      assert.ok(r > 0 && x >= r && y >= r && x + r <= 1024 && y + r <= 512, name);
+    }
+    panels.add(sheet + '/' + start);
+    cabins.add(tile.sheet + '/' + tile.row + '/' + tile.col);
+    instruments.add(dial);
+  });
+  for (const set of [panels, cabins, instruments]) assert.equal(set.size, hullCatalog.length);
 });

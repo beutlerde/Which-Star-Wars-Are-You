@@ -16,15 +16,71 @@ function flightPayout(rank,id){
   const bonus=rareParts[id]?.bonus;
   return {xp:20+rank*5+(bonus==='speed'?10:0),credits:10+rank*5+(bonus==='salvage'?5:0),extra:bonus==='shield'?1:0};
 }
+// Artwork and instrument coordinates in hullCatalog order. All dials use a
+// 1024 × 512 design space, independent of the source strip and device scale.
+const flightPanels=[
+  {sheet:'deck-rebel',row:[1,504],radar:[236,282,57],screen:[795,276,59],tint:'#70ffbe',dial:'trench'},
+  {sheet:'bridge',row:[0,887],radar:[215,277,45],screen:[794,277,57],tint:'#73edff',dial:'freighter'},
+  {sheet:'deck-rebel',row:[511,1020],radar:[231,248,58],screen:[801,244,60],tint:'#ff6269',dial:'intercept'},
+  {sheet:'deck-rebel',row:[1026,1535],radar:[188,246,61],screen:[842,246,59],tint:'#7ddaff',dial:'fleet'},
+  {sheet:'deck-racer',row:[513,1017],radar:[238,234,56],screen:[792,231,52],tint:'#a9ff7c',dial:'chase'},
+  {sheet:'deck-racer',row:[1025,1535],radar:[204,233,73],screen:[806,239,69],tint:'#ffbd50',dial:'cells'},
+  {sheet:'deck-republic',row:[0,506],radar:[209,345,51],screen:[823,341,48],tint:'#e7a6ff',dial:'compass'},
+  {sheet:'deck-racer',row:[0,507],radar:[173,322,50],screen:[850,321,50],tint:'#6efff4',dial:'speed'},
+  {sheet:'deck-republic',row:[511,1017],radar:[512,289,94],screen:[786,158,41],tint:'#aeff87',dial:'recon'},
+  {sheet:'deck-frontier',row:[0,504],radar:[187,299,46],screen:[826,294,46],tint:'#ffd992',dial:'thrust'},
+  {sheet:'deck-frontier',row:[510,1023],radar:[210,250,59],screen:[811,250,54],tint:'#91d7ff',dial:'nav'},
+  {sheet:'deck-republic',row:[1022,1535],radar:[166,255,57],screen:[863,256,65],tint:'#9bff97',dial:'terrain'},
+  {sheet:'deck-frontier',row:[1028,1535],radar:[257,213,91],screen:[756,160,41],tint:'#ffb45c',dial:'hunter'}
+];
+function cabinTile(hull){
+  // The original four flagship interiors occupy a two-by-two sheet.
+  const first=hull<4,n=first?2:3,i=first?hull:hull-4;
+  return {sheet:first?'boarding':'deck-cabins',n,col:i%n,row:Math.floor(i/n)};
+}
+// Project the same equirectangular surface used on the galaxy map once per
+// homeworld. Reuse the lit globe in the pilot window and the scan hologram.
+function pilotGlobe(map,world){
+  const globe=document.createElement('canvas');
+  globe.width=map.naturalWidth;globe.height=map.naturalHeight;
+  const g=globe.getContext('2d'),w=globe.width,h=globe.height;
+  g.drawImage(map,0,0);
+  const land=g.getImageData(0,0,w,h).data;
+  const n=576,rad=n*.46,lit=world===2||world===5;
+  globe.width=globe.height=n;
+  const result=g.createImageData(n,n),rgba=result.data;
+  for(let j=0;j<n;j++){
+    const y=(j+.5-n*.5)/rad;
+    if(Math.abs(y)>1)continue;
+    const v=Math.floor(h*(.5+Math.asin(y)/Math.PI));
+    for(let i=0;i<n;i++){
+      const x=(i+.5-n*.5)/rad,d=1-x*x-y*y;
+      if(d<=0)continue;
+      const z=Math.sqrt(d),u=Math.floor(w*(.5+Math.atan2(x,z)/(2*Math.PI)));
+      const source=(v*w+u)*4,dest=(j*n+i)*4;
+      const sun=Math.max(0,Math.min(1,(-.72*x-.56*y+.48*z+.24)/1.07));
+      const light=sun*sun*(3-2*sun),rim=(1-z)**3;
+      const intensity=.09+light+(lit&&land[source]>148?1-light:0);
+      const edge=rim*(.47+light)+rim**3*.61;
+      rgba[dest]=land[source]*intensity+edge*124+2;
+      rgba[dest+1]=land[source+1]*intensity+edge*174+6;
+      rgba[dest+2]=land[source+2]*intensity+edge*255+14;
+      rgba[dest+3]=Math.min(255,d*rad*128);
+    }
+  }
+  g.putImageData(result,0,0);
+  return globe;
+}
 function createFlight(getBot,leave,showRare){
-  const tour=$('tour-ship'),rooms=new Image();
-  rooms.src=asset('art/boarding.webp');
+  const tour=$('tour-ship');
+  let rooms,dash,layout,tile;
   let reward=0;
   const canvas=$('spaceflight'),ctx=canvas.getContext('2d'),panel=$('flight-panel'),stats=$('flight-stats'),cue=$('flight-cue');
   const pause=$('flight-pause'),fire=$('fire-ship'),keys=new Set(),pi=Math.PI,stars=[];
   const ship=()=>hangarData.craft;
   let mode,lesson=0,rule,stage,record,assisted=false,frame=0,last,time,age,elapsed,reticle,target,pilot;
   let width,height,span,shield,laps,hit,delay,feedback,flash,bolt=0,held=false,progress;
+  let globe,orbit;
   const sky=new Image(),planet=new Image(),freighter=new Image(),buddy=new Image();
   sky.src=asset('art/deep-space.webp');freighter.src=asset('art/yard-hull9.webp');
   for(let i=0;i<210;i++)stars.push([Math.random()*2*pi,Math.random(),Math.random()]);
@@ -36,6 +92,17 @@ function createFlight(getBot,leave,showRare){
     reticle={x:0,y:0};target={x:0,y:0};time=0;last=0;flash=bolt=feedback=0;
     gem.src=asset('art/kyber-0.webp');
     crystalSprite(pilot.memory?.gem??0).then(src=>gem.src=src).catch(()=>{});
+    if(orbit!==pilot.world&&pilot.world!==9){
+      orbit=pilot.world;globe=null;
+      const map=new Image(),world=orbit;
+      map.onload=()=>{if(orbit===world)globe=pilotGlobe(map,world)};
+      map.src=asset('art/orbit-'+world+'.webp');
+    }
+    if(pilot.world===9){orbit=9;globe=null} // The Geonosis portrait includes its rings.
+    layout=flightPanels[ship().hull];tile=cabinTile(ship().hull);
+    dash=new Image();dash.src=asset('art/'+layout.sheet+'.webp');
+    rooms=new Image();rooms.src=asset('art/'+tile.sheet+'.webp');
+    deck.style.setProperty('--console',layout.tint);
     shipName=matchingShip(ship())?.name||hullCatalog[ship().hull][0];
     if(inside)interior();else choose();
     frame=requestAnimationFrame(render);
@@ -53,7 +120,7 @@ function createFlight(getBot,leave,showRare){
     b.onclick=run;parent.append(b);return b;
   }
   function interior(){
-    mode='cabin';deck.hidden=false;tour.hidden=ship().hull>3;project(tour.hidden?1:3);
+    mode='cabin';deck.hidden=false;tour.hidden=false;project(4);
     deck.children[1].textContent=ship().crew?'Crew':'Kyber';
     panel.hidden=true;pause.hidden=true;cue.textContent='';
     fire.textContent='Flight school';fire.hidden=false;
@@ -269,50 +336,211 @@ function createFlight(getBot,leave,showRare){
       return;
     }
     const warp=reduced.matches?0:mode==='warp'?Math.sin(pi*age/1.86):mode==='cabin'&&jump>0?Math.sin(pi*jump/2.6):0;
-    if(planet.naturalWidth&&warp<.42&&!(mode==='cabin'&&display===0)){
-      const d=Math.min(width,height)*.677;
-      ctx.drawImage(planet,w*.71-reticle.x*19,h*.071-reticle.y*19,d,d);
-    }
     for(const [ang,depth,brightness] of stars){
       const p=(depth+time*(.064+brightness*.06))%1,k=span*.14/(1.01-p);
       const x=w/2-reticle.x*41,y=h*.43-reticle.y*36,dx=Math.sin(ang)*k,dy=Math.cos(ang)*k;
       const l=1.009+warp*2.87;
       path([[x+dx,y+dy],[x+dx*l,y+dy*l]],brightness>.5?'#94dbff':'#f3fdff',.44+brightness*1.15+warp*.76);
     }
+    if((planet.naturalWidth||globe)&&warp<.42&&!(mode==='cabin'&&display===0)){
+      const seat=mode==='cabin'&&display===4;
+      const d=seat?Math.min(w*.76,deck.offsetTop*.51):Math.min(w,h)*.677;
+      const x=seat?w*.47-d*.5+Math.cos(time*.161)*w*.092:w*.71-reticle.x*19;
+      const y=seat?deck.offsetTop*.4-d*.5+Math.sin(time*.24)*11:h*.071-reticle.y*19;
+      const centerX=x+d/2,centerY=y+d/2;
+      const aura=ctx.createRadialGradient(centerX,centerY,d*.43,centerX,centerY,d*.59);
+      aura.addColorStop(0,'#a1dfff80');aura.addColorStop(.34,'#5194e02a');aura.addColorStop(1,'#396ea800');
+      circle(centerX,centerY,d*.59,aura);
+      ctx.drawImage(globe||planet,x,y,d,d);
+    }
     if(warp>0){ctx.fillStyle='rgba(92,180,255,'+warp*.34+')';ctx.fillRect(0,0,w,h)}
   }
-  const dash=new Image(),frameArt=new Image(),gem=new Image();
-  dash.src=asset('art/bridge.webp');frameArt.src=asset('art/canopy.webp');
+  const frameArt=new Image(),gem=new Image();
+  frameArt.src=asset('art/canopy.webp');
   const deck=$('bridge-controls');
   let display=0,signal=0,jump=0,shipName;
   function project(i){
-    stats.textContent=i===3?hullCatalog[ship().hull][0]:partList(ship(),'cockpit')[ship().cockpit];
-    tour.textContent=i===3?'Controls':'Cabin';
+    stats.textContent=i>=3?hullCatalog[ship().hull][0]:partList(ship(),'cockpit')[ship().cockpit];
+    tour.textContent=i===3?'Pilot seat':'Cabin';
     display=i;signal=0;jump=i===2?2.6:0;
     [...deck.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
   }
   function operate(i){
     if(mode!=='cabin')return;
-    project(i);sounds.sample(i===2?'launch':i===1&&ship().crew?'talk':'lock',.28,i===0?1.37:1);
+    project(display===i&&i<3?4:i);sounds.sample(i===2?'launch':i===1&&ship().crew?'talk':'lock',.28,i===0?1.37:1);
   }
   [...deck.children].forEach((b,i)=>b.onclick=()=>operate(i));
-  tour.onclick=()=>operate(display===3?1:3);
+  tour.onclick=()=>operate(display===3?4:3);
+  function instruments(c,layout,paint,cyan){
+    const {radar:[rx,ry,range],screen:[sx,sy,r],tint,dial}=layout;
+    const active=mode==='play',scanning=mode==='cabin'&&display===0;
+    const point=active?gate():null;
+    const t=time,boost=mode==='warp'||(mode==='cabin'&&jump>0);
+    const phase=boost?1:active?point.p:.47+.25*Math.sin(t*1.3);
+    const color=active&&flash>0?'#ff4933':tint;
+    const bearing=dial==='recon'?-pi*(.5+.47*Math.cos(t*1.4)):t*1.85;
+    function needle(x,y,angle,length,hue){
+      path([[x,y],[x+length*Math.cos(angle),y+length*Math.sin(angle)]],hue,3);
+      circle(x,y,4,hue);
+    }
+    function cursor(x,y,size,hue){
+      circle(x,y,size,hue,2);
+      for(const s of [-1,1]){
+        path([[x+s*(size-5),y],[x+s*(size+7),y]],hue,2);
+        path([[x,y+s*(size-5)],[x,y+s*(size+7)]],hue,2);
+      }
+    }
+    ctx.save();ctx.globalCompositeOperation='screen';
+    // Mirror the mission target on the scope. The ARC-170 has a half-dial.
+    ctx.save();ctx.translate(rx,ry);
+    if(dial==='recon'){ctx.scale(1.55,1);ctx.beginPath();ctx.rect(-range,-range*1.1,range*2,range*1.1);ctx.clip()}
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,range,bearing-.59,bearing);ctx.fillStyle=color+'33';ctx.fill();
+    needle(0,0,bearing,range,color);
+    if(active){
+      const dy=dial==='recon'?(point.y-1)*.49:point.y;
+      circle(point.x*range,dy*range,6,record.bad?'#ff4933':'#fff');
+    }else if(scanning)circle(0,0,range*(t%1),color,2);
+    ctx.restore();
+    const x=active?reticle.x:Math.cos(t*.84)*.45;
+    const y=active?reticle.y:Math.sin(t*1.2)*.29;
+    switch(dial){
+      case 'trench':cursor(513+x*79,197+y*64,bolt>0?11:20,'#ff715f');break;
+      case 'freighter':
+        for(let j=0;j<7;j++){
+          ctx.fillStyle=paint[3]+(Math.sin(j*2+t*4)>.32?'db':'22');
+          ctx.fillRect(469+j*16,179,10,7);
+        }
+        break;
+      case 'intercept':cursor(513+x*80,234+y*80,22,'#ff5f58');break;
+      case 'fleet':
+        for(let j=0;j<3;j++)circle(482+129*Math.sin(t*.47+j*2),230+76*Math.cos(t*.47+j*2),5,color);
+        break;
+      case 'chase':cursor(513+x*71,200+y*49,14,'#ffc464');break;
+      case 'cells':
+        for(let j=0;j<4;j++){
+          ctx.fillStyle=phase*4>j?'#ffba47a8':'#ff891424';
+          ctx.fillRect(418+55*j,203,21,37);
+        }
+        break;
+      case 'compass':needle(513,211,t*.48,69,color);break;
+      case 'speed':needle(514,249,pi*(1.13+phase*.75),79,color);break;
+      case 'recon':circle(514,92,10+25*(t%1),color,2);break;
+      case 'thrust':
+        needle(374,224,pi*(1.12+phase*.78),41,color);
+        needle(648,224,pi*(1.12+phase*.78),41,color);
+        break;
+      case 'nav':circle(513,211,15+79*((t*.45)%1),color,3);break;
+      case 'terrain':cursor(512+x*120,218+y*81,17,color);break;
+      case 'hunter':cursor(rx+x*65,ry+y*61,20,color);break;
+    }
+    if(!c.ornament){
+      // The freighter's secondary display is an orbital plot.
+      if(dial==='freighter'){
+        for(let i=0;i<4;i++){
+          const a=i*1.87+t*.56;
+          circle(sx+45*Math.cos(a),sy+23*Math.sin(a)-12*Math.cos(a),4,i===1?'#ffbe6b':color);
+        }
+      }else{
+        ctx.fillStyle=color+'70';ctx.fillRect(sx-r,sy+r*Math.sin(t*2.6),2*r,2.8);
+      }
+    }
+    ctx.restore();
+    if(!c.ornament)return;
+    ctx.save();ctx.translate(sx,sy);
+    ctx.fillStyle='#03131a';ctx.fillRect(-r*1.13,-r,2.26*r,2*r);
+    ctx.shadowBlur=6;
+    if(c.ornament===1&&gem.naturalWidth){
+      ctx.shadowColor=cyan;ctx.drawImage(gem,-r,-r,2*r,2*r);
+    }else if(c.ornament===2){
+      ctx.shadowColor='#e2b26d';
+      ctx.scale(r,r);ctx.strokeStyle='#ffc86b';ctx.lineWidth=.073;
+      for(const side of [-1,1]){
+        ctx.beginPath();ctx.arc(side*.395,-.26,.24,0,2*pi);ctx.stroke();
+      }
+      path([[-.51,-.594],[.51,-.594],[.33,.014],[0,.253],[-.326,.012]],'#facc70');
+      path([[0,.24],[0,.58]],'#facc70',.114);
+      path([[-.316,.58],[.316,.58]],'#facc70',.104);
+    }
+    ctx.restore();
+  }
+  // The pilot looks through the canopy. The separate cabin camera sits
+  // behind the seats, so that photograph already contains its own controls.
+  function windowFrame(c,w,h,trim){
+    const cx=w/2,cy=h*.535,u=Math.min(w,h),size=Math.max(6,u*.033);
+    const accent=c.colors||c.paint!==hullCatalog[c.hull][2]?shipColors(c)[0]:
+      ['#e0ddd3','#978778','#394355','#8593a2','#922838','#bd9145','#ece2d3','#ffb518','#a74438','#887769','#e6ebf1','#6a7156','#5d8a7a'][c.hull];
+    function support(pts,scale=1){
+      const width=size*scale;
+      path(pts,'#000712',width*1.33);
+      path(pts,accent,width);
+      path(pts,'#151922',width*.79);
+      path(pts,trim,width*.54);
+      path(pts,'#080f19',width*.29);
+    }
+    ctx.save();ctx.lineJoin='round';
+    if(c.hull===2||c.hull===1){
+      const tie=c.hull===2,r=u*(tie?.315:.459);
+      const points=[],n=tie?8:64;
+      for(let i=0;i<=n;i++){
+        const a=(i/n+.0625)*2*pi,dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+        points.push([cx+dx,cy+dy]);
+        if(i%(n/8)===0)support([[cx+dx,cy+dy],[cx+dx*5,cy+dy*5]],tie?.76:.95);
+      }
+      support(points,1.18);
+    }else if(c.hull===7||c.hull===6||c.hull===12){
+      const arch=[];
+      for(let j=0;j<=64;j++){
+        const a=pi*j/64;
+        arch.push([cx+.48*w*Math.cos(a),h*(.78-.755*Math.sin(a))]);
+      }
+      support(arch,c.hull===7?.74:1.2);
+      if(c.hull===12)support([[cx,0],[cx,h*.026]],1.3);
+    }else{
+      const [shoulder,foot]=({0:[.31,.115],3:[.105,.246],4:[.38,.04],5:[.205,.125],8:[.109,.27],9:[.272,.22],10:[.18,.068],11:[.212,.04]})[c.hull];
+      for(const sign of [-1,1]){
+        const a=cx+sign*w*(.5-shoulder),b=cx+sign*w*(.5-foot);
+        support([[a,-12],[b,h*.91],[cx+sign*w*.5,h*1.02]],c.hull===3?1.47:1);
+        if([0,5,9,11].includes(c.hull))support([[a+(b-a)*.36,h*.31],[cx+sign*w*.5,h*.24]],.82);
+      }
+      if(c.hull===3)support([[0,h*.184],[w,h*.184]]);
+    }
+    ctx.restore();
+  }
+  function sideConsole(left,w,y,h,accent){
+    // Recessed vents and lamps fill the extra width on tablets and desktops.
+    for(const sign of [-1,1]){
+      ctx.save();ctx.translate(sign<0?left+1:w-left-1,y);ctx.scale(sign,1);
+      const metal=ctx.createLinearGradient(0,h*.18,0,h);
+      for(const [at,col] of [[0,'#222931'],[.24,'#45505d'],[.28,'#0b0e13'],[.8,'#18212a'],[1,'#05090e']])metal.addColorStop(at,col);
+      const edge=[[0,h*.48],[left*.58,h*.36],[left,h*.065]];
+      path([...edge,[left,h],[0,h]],metal);
+      path(edge,'#060b13',8);path(edge,'#84919d',2);
+      const unit=Math.max(9,h*.087);
+      for(let x=unit;x<left-unit;x+=unit){
+        ctx.fillStyle='#020409';ctx.fillRect(x,h*.54,unit*.7,h*.26);
+        ctx.fillStyle='#516172';ctx.fillRect(x,h*.8,unit*.7,1);
+        ctx.fillStyle=Math.sin(time*1.8+x)>.24?accent:'#34404a';ctx.fillRect(x,h*.88,unit*.6,h*.034);
+      }
+      ctx.restore();
+    }
+  }
   function cockpit(){
     const c=ship(),w=width,h=height,u=Math.min(w,h),paint=shipColors(c),glow=screenColors[c.cockpit];
     const trim=['#536077','#cb7950','#f6e1ad'][c.seat],cyan=c.cockpit?glow:'#83e4ff';
     const cabin=mode==='cabin',wide=w>h*1.25;
-    const heightDeck=Math.min((cabin?.365:.294)*h,w*.68);
-    const base=h+(cabin?0:heightDeck*.074),y=base-heightDeck;
-    const top=y+heightDeck*.253,emitterY=y+heightDeck*.599;
+    const base=cabin?deck.offsetTop:h;
+    const heightDeck=Math.min((cabin?.39:.287)*base,w*.535);
+    const widthDeck=Math.min(w,heightDeck*2.56);
+    const y=base-heightDeck,top=y+heightDeck*.14,emitterY=y+heightDeck*.35;
     const lit=ctx.createRadialGradient(w/2,top,0,w/2,top,u*.91);
     lit.addColorStop(0,cyan+'2a');lit.addColorStop(.85,glow+'00');
     ctx.fillStyle=lit;ctx.fillRect(0,0,w,h);
     if(cabin&&display===3&&rooms.naturalWidth){
-      const sw=rooms.naturalWidth/2,sh=rooms.naturalHeight/2;
-      const roomH=y+heightDeck*.56,roomW=Math.max(w,roomH*.9);
-      const dh=Math.max(roomH,w*.67);
-      ctx.drawImage(rooms,(c.hull%2)*sw+2,Math.floor(c.hull/2)*sh+2,sw-4,sh-4,
-        (w-roomW)/2,(roomH-dh)/2,roomW,dh);
+      const sw=rooms.naturalWidth/tile.n,sh=rooms.naturalHeight/tile.n;
+      const roomH=Math.max(base,w*.7),roomW=Math.max(w,base*.91);
+      ctx.drawImage(rooms,tile.col*sw+3,tile.row*sh+3,sw-6,sh-6,
+        (w-roomW)/2,(base-roomH)*.47,roomW,roomH);
+      return;
     }else if(frameArt.naturalWidth){
       const arch=[0,1,2,1,2,0][c.cockpit];
       const left=[0,-.037,.019][arch]*w;
@@ -328,61 +556,29 @@ function createFlight(getBot,leave,showRare){
         ctx.restore();
       }
     }
-    // Instrument positions are measured on the panel art in normalized coordinates.
-    ctx.fillStyle='#060e15';ctx.fillRect(0,base-heightDeck*.35,w,heightDeck*.35);
+    if(cabin&&display===4)windowFrame(c,w,y+.48*heightDeck,trim);
+    const left=(w-widthDeck)*.5;
+    ctx.fillStyle='#060e15';ctx.fillRect(0,base-heightDeck*.39,w,heightDeck*.39+1);
+    if(left>0)sideConsole(left,w,y,heightDeck,layout.tint);
     if(dash.naturalWidth){
-      ctx.drawImage(dash,0,y,w,heightDeck);
-      ctx.save();ctx.globalCompositeOperation='screen';
-      const x=.209*w,cy=y+heightDeck*.539;
-      ctx.save();ctx.translate(x,cy);ctx.scale(w,heightDeck);
-      ctx.lineWidth=.002;ctx.strokeStyle='#70ffff';
-      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(time*2)*.047,Math.sin(time*2)*.089);ctx.stroke();ctx.restore();
-      for(let j=0;j<4;j++){
-        const a=j*1.87+time*.56;
-        circle(w*(.774+.044*Math.cos(a)),cy+heightDeck*.048*Math.sin(a)-w*.012*Math.cos(a),1.9,j===1?'#ffbe6b':'#94ffff');
-      }
-      for(let j=0;j<7;j++){
-        const on=Math.sin(j*2+time*4)>.32;
-        ctx.shadowBlur=9;ctx.shadowColor=on?paint[3]:trim;
-        ctx.fillStyle=on?paint[3]+'ac':trim+'2c';
-        ctx.fillRect(w*(.458+j*.016),y+heightDeck*.35,.01*w,.012*heightDeck);
-      }
+      const [start,end]=layout.row;
+      ctx.drawImage(dash,0,start,dash.naturalWidth,end-start,left,y,widthDeck,heightDeck);
+      ctx.save();ctx.translate(left,y);ctx.scale(widthDeck/1024,heightDeck/512);
+      instruments(c,layout,paint,cyan);
       ctx.restore();
     }
-    if(c.ornament!==0){
-      const dx=.769*w,dy=y+.534*heightDeck,r=Math.min(.059*w,.096*heightDeck);
-      ctx.save();ctx.translate(dx,dy);
-      ctx.fillStyle='#041a24';ctx.fillRect(-.065*w,-.081*heightDeck,.13*w,.163*heightDeck);
-      ctx.shadowBlur=6;
-      if(c.ornament===1&&gem.naturalWidth){
-        ctx.shadowColor=cyan;ctx.drawImage(gem,-r,-r,2*r,2*r);
-      }else if(c.ornament===2){
-        ctx.shadowColor='#e2b26d';
-        ctx.scale(r,r);ctx.strokeStyle='#ffc86b';ctx.lineWidth=.073;
-        for(const side of [-1,1]){
-          ctx.beginPath();ctx.arc(side*.395,-.26,.24,0,2*pi);ctx.stroke();
-        }
-        path([[-.51,-.594],[.51,-.594],[.33,.014],[0,.253],[-.326,.012]],'#facc70');
-        path([[0,.24],[0,.58]],'#facc70',.114);
-        path([[-.316,.58],[.316,.58]],'#facc70',.104);
-      }
-      ctx.restore();
-    }
-    if(!cabin)return;
-    deck.style.top=(y+heightDeck*(wide?.475:.535))+'px';
-    deck.style.height=Math.max(39,heightDeck*.198)+'px';
-    if(display===3)return;
+    if(!cabin||display>=3)return;
     const space=top-h*.15,scale=Math.min(space*.68,u*.458);
     const bottom=top-space*.1,center=w*.5;
     const scroll=reduced.matches?1:Math.min(1,signal*2.4);
     const bob=reduced.matches?0:Math.sin(time*1.88)*4;
     const mid=bottom-scale*.5+bob;
     const world=journeyWorlds[pilot.world];
-    const image=display===0?planet:display===1&&c.crew?buddy:gem;
+    const image=display===0?(globe||planet):display===1&&c.crew?buddy:gem;
     const label=display===0?world[0]+'  /  '+world[4]:display===2?(jump>0?'Jump to lightspeed':'Jump complete'):c.crew?pilot.name+'  /  '+shipParts.crew[c.crew]:'Kyber online';
-    const primary=display===2?paint[3]:'#77edff';
+    const primary=display===2?paint[3]:layout.tint;
     const beam=ctx.createLinearGradient(0,mid-scale*.44,0,emitterY);
-    beam.addColorStop(0,'#44eaff00');beam.addColorStop(.62,'#61edff21');beam.addColorStop(1,'#55fdffa1');
+    beam.addColorStop(0,primary+'00');beam.addColorStop(.62,primary+'21');beam.addColorStop(1,primary+'a1');
     ctx.save();ctx.globalCompositeOperation='screen';
     path([[center-w*.055,emitterY],[center-scale*.56,mid-scale*.44],[center+scale*.56,mid-scale*.44],[center+w*.055,emitterY]],beam);
     ctx.shadowBlur=15;ctx.shadowColor=primary;
@@ -404,7 +600,7 @@ function createFlight(getBot,leave,showRare){
         ctx.beginPath();ctx.arc(0,0,d,time+j,time+j+4.32);ctx.stroke();
       }
       text(jump>0?'HYPERDRIVE':'READY',0,6,'#e8faff',17);
-    }else if(image.naturalWidth){
+    }else if(image===globe||image.naturalWidth){
       ctx.beginPath();ctx.rect(-scale/2,scale*(.5-scroll),scale,scale*scroll);ctx.clip();
       ctx.drawImage(image,-scale/2,-scale/2,scale,scale);
       ctx.fillStyle='#8af8ff21';ctx.shadowBlur=0;
