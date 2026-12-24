@@ -430,9 +430,9 @@ test('every mission has a first-win part and its bonus respects ship compatibili
   assert.deepEqual({...flightPayout(1, 10)}, {xp:25, credits:15, extra:1});
 });
 
-test('each flagship choice has artwork and all 14 rare fittings render', () => {
+test('each fleet choice has artwork and all 14 rare fittings render', () => {
   const T = vm.runInNewContext(readFileSync(resolve(root, 'vendor/three.min.js'), 'utf8') + '\n;THREE');
-  for (const hull of [1, 2, 3]) {
+  for (const hull of hullCatalog.keys()) {
     for (const key of ['wings','engine','cockpit']) {
       const list = partList(newStarship(hull), key);
       assert.equal(new Set(list).size, 6);
@@ -470,4 +470,30 @@ test('each hull has its own dashboard artwork, live instrument and boarding view
     instruments.add(dial);
   });
   for (const set of [panels, cabins, instruments]) assert.equal(set.size, hullCatalog.length);
+});
+
+test('fleet silhouettes retain their defining proportions and working mounts', () => {
+  const T = vm.runInNewContext(readFileSync(resolve(root, 'vendor/three.min.js'), 'utf8') + '\n;THREE');
+  for (const hull of [0,4,5,6,7,8,9,10,11,12]) {
+    const ship = assembleStarship(T,newStarship(hull),null,true);
+    const name = hullCatalog[hull][0];
+    const {x,y,z} = ship.bounds.getSize(new T.Vector3());
+    const count = key => ship.sections.filter(p => p.type === key).length;
+    if (hull === 0) assert.equal(count('engine'),4);
+    if (hull === 8) {
+      assert.equal(count('wings'),6);
+      assert.equal(ship.seats.length,3);
+      assert.ok(z > x);
+    }
+    if (hull === 10) assert.ok(y > x && count('wings') === 3, name);
+    if (hull === 11) assert.equal(ship.seats.length,2);
+    if (hull === 12) assert.ok(y > x && y > z, name);
+    const ends = () => [...ship.motors, ...ship.muzzles].map(([g,x,y,z]) =>
+      g.localToWorld(new T.Vector3(x,y,z)));
+    const before = ends();
+    ship.animate(1,'',0,0,1);
+    assert.ok(ends().every(p => Number.isFinite(p.length())),name);
+    ship.animate(2,'',0,0,0);
+    assert.ok(ends().every((p,i) => p.distanceTo(before[i]) < .0001),name);
+  }
 });

@@ -155,7 +155,7 @@ function yardRenderer(canvas){
     if(type==='engine'&&[5,7].includes(hangarData.craft.hull)){
       const [,end]=obj.motors.find(([mount])=>mount===g);
       const l=g.userData.driveLength;
-      return {g,at:new T.Vector3((end+l*.27)/2,0,0),span:l*1.91};
+      return {g,at:new T.Vector3((end+l*.27)/2,0,0),span:hangarData.craft.hull===7?3.11:l*1.91};
     }
     const bounds=new T.Box3().makeEmpty();
     for(const m of g.children)if(m.isMesh&&m.material!==undefined){
@@ -246,6 +246,16 @@ function yardRenderer(canvas){
 function createHangar(getBot){
   const yard=$('shipyard'),canvas=$('vessel'),row=$('dock-info'),cards=$('fittings'),dialog=$('yard-modal'),content=$('yard-content');
   const state=hangarData;
+  // A different hull starts with its factory silhouette. Keep unfinished
+  // builds while browsing so a child can switch back without losing work.
+  const drafts=new Map();
+  function selectHull(hull){
+    if(hull===state.craft.hull)return state.craft;
+    const original=newStarship(hull);
+    original.crew=state.craft.crew;
+    if(compatiblePart(state.craft.special,hull))original.special=state.craft.special;
+    return drafts.get(hull)||original;
+  }
   const labels=['Hull','Wings','Engine','Cockpit','Guns','Paint','Crew'],symbols=['ship','wings','drive','cockpit','optic','coat','head'];
   const keys=Object.keys(shipParts),past=[],future=[],touches=new Map();
   let renderer,flights,key='hull',page=0,frame=0,idle=0,spinStart,from,pose,change='',pinch,launchAt,folded=false,flight=false;
@@ -267,6 +277,12 @@ function createHangar(getBot){
       if(k==='engine')pose={...factoryPose(),yaw:1.973,pitch:.209};
       if(k==='cockpit')pose={...factoryPose(),pitch:h===1?.269:.185,yaw:h===1?-.882:-1.012};
       if(k==='guns')pose={...factoryPose(),yaw:-.596,pitch:h===1?.509:.481};
+    }
+    if(h===10||h===12){
+      if(k==='wings')pose={...factoryPose(),yaw:h===10?-1.257:-1.12,pitch:.214};
+      if(k==='engine')pose={...factoryPose(),yaw:1.98,pitch:.158};
+      if(k==='cockpit')pose={...factoryPose(),yaw:-1.007,pitch:.141};
+      if(k==='guns')pose={...factoryPose(),yaw:-.523,pitch:-.122};
     }
     if(k==='special')pose=factoryPose();
     if(k==='guns'&&[2,5,9,11].includes(state.craft.hull))pose.pitch=-.29;
@@ -337,6 +353,7 @@ function createHangar(getBot){
   }
   function commit(c,part=''){
     if(JSON.stringify(c)!==JSON.stringify(state.craft)){
+      drafts.set(state.craft.hull,state.craft);
       past.push(state.craft);if(past.length>80)past.shift();
       future.length=0;state.craft=c;persistHangar();
     }
@@ -348,6 +365,7 @@ function createHangar(getBot){
   }
   function history(back,forward){
     if(!back.length)return;
+    drafts.set(state.craft.hull,state.craft);
     forward.push(state.craft);state.craft=back.pop();persistHangar();rebuild();show(key);
   }
   function modal(title){
@@ -439,7 +457,7 @@ function createHangar(getBot){
     const fit=id=>{
       const item=rareParts[id];
       if(item&&!earnedPart(hero,state.records,id))return;
-      const build=item&&!compatiblePart(id,c.hull)?shipPart(c,'hull',item.hull):c;
+      const build=item&&!compatiblePart(id,c.hull)?selectHull(item.hull):c;
       dialog.close();commit({...build,special:id},'special');show('hull');
       notify(id?item.name+' fitted':'Part stored');
     };
@@ -494,7 +512,7 @@ function createHangar(getBot){
   }
   function card(parent,k,i){
     const b=button(parent,partList(state.craft,k)[i],()=>{
-      if(dialog.open)dialog.close();commit(shipPart(state.craft,k,i),k);
+      if(dialog.open)dialog.close();commit(k==='hull'?selectHull(i):shipPart(state.craft,k,i),k);
     },'fixture');
     if(k==='paint'){
       const sw=document.createElement('span');sw.className='swatches';
@@ -504,7 +522,7 @@ function createHangar(getBot){
       b.prepend(sw);
     }else{
       const img=new Image();img.alt='';img.draggable=false;const h=state.craft.hull;
-      const prefix=h>0&&h<=3&&['wings','engine','cockpit'].includes(k)?'kit'+h+'-':'yard-';
+      const prefix=['wings','engine','cockpit'].includes(k)?'kit'+h+'-':'yard-';
       img.src=asset('art/'+prefix+k+i+'.webp');b.prepend(img);
     }
     b.insertAdjacentHTML('beforeend',icon('tick'));b.dataset.option=i;
@@ -547,7 +565,7 @@ function createHangar(getBot){
       button(row,'Interior',cabinMenu,'outline','cockpit');inspect();
     }else if(k==='wings'){
       if(h>0&&h<=3){row.append(kit.label+' · '+opts[state.craft.wings]);button(row,'Rare parts',()=>shop(),'outline')}
-      else row.append(['Standard span','Forward sweep','Forked tips','Vertical fins','Swept back','Plated shields'][state.craft.wings]);
+      else row.append(kit.label+' · '+opts[state.craft.wings]);
       if(h===0||h>3)button(row,folded?'Open wings':'Fold wings',()=>{
         folded=!folded;change='wings';spinStart=performance.now();from=null;cue();show(k);sounds.sample('servo',.21,.94);
       },'outline','wings');

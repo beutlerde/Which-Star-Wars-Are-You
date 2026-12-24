@@ -69,11 +69,24 @@ const hullKits={
     cockpit:['Radial','Hex glass','Cage','Pentagon','Crossbar','Storm eye']},
   3:{label:'Decks',wings:['Imperial I','High deck','Deflector','Command','Spine','Armory'],
     engine:['Tri-drive','Flared','Extended','Deep core','Capacitor','Dreadnought'],
-    cockpit:['Command','Broad array','Twin domes','Flag deck','Overwatch','Relay']}
+    cockpit:['Command','Broad array','Twin domes','Flag deck','Overwatch','Relay']},
+  4:{label:'Fins',wings:['RZ-1','Forward','Twin fins','High tail','Scythe','Reinforced']},
+  5:{label:'Pylons',wings:['BTL-A4','Forward','Wide frame','Finned','Swept','Heavy']},
+  6:{label:'Wings',wings:['Delta-7','Arrowhead','Forked','Winglets','Swept','Guard']},
+  7:{label:'Wings',wings:['Royal','Forward','Long span','Rudder','Swept','Stout']},
+  8:{label:'S-foils',wings:['ARC-170','Forward blade','Split tips','V-fins','Scythe','Heavy armor']},
+  9:{label:'Pylons',wings:['ST-70','Forward','Wide frame','Finned','Swept','Heavy']},
+  10:{label:'Wings',wings:['Lambda','Spear','Long span','Drop fins','Swept','Reinforced'],
+    cockpit:['Shuttle','High visor','Armored','Divided','Low visor','Relay']},
+  11:{label:'Wings',wings:['LAAT/i','Forward','Long span','Winglets','Swept','Guard']},
+  12:{label:'Fins',wings:['Firespray','Forward','Wide fins','Stabilizer','Swept','Armored'],
+    cockpit:['Firespray','Panoramic','Armored','Double arch','Narrow','Relay']}
 };
 function partList(c,k){return hullKits[c.hull]?.[k]||shipParts[k]}
 function shipPose(id){
-  const [yaw,pitch,roll]=({1:[-2.092,.553,-.043],2:[-1.072,.365,-.06],3:[-2.229,.389,.097]})[id]||[-.704,.497,-.103];
+  const [yaw,pitch,roll]=({0:[-.936,.392,-.099],4:[-.839,.53,-.062],5:[-2.185,.564,.057],6:[-.799,.668,-.091],7:[-2.211,.589,.07],8:[-.696,.452,-.087],
+    9:[-2.286,.303,.041],10:[-1.921,.019,.033],11:[-.693,.266,-.093],12:[-2.219,.205,.073],
+    1:[-2.092,.553,-.043],2:[-1.072,.365,-.06],3:[-2.229,.389,.097]})[id]||[-.704,.497,-.103];
   return {yaw,pitch,roll,zoom:1};
 }
 function newStarship(hull=0){
@@ -115,6 +128,10 @@ function assembleStarship(T,c,bot=null,mini=false){
   if((id===1||id===3)&&c.paint===1&&!c.colors){
     coat.color.set(id===1?0xaaa8a4:0x83929f);
     coat.metalness=.52;coat.roughness=.67;
+  }
+  if(!c.colors&&c.paint===hullCatalog[id][2]&&![1,2,3,7].includes(id)){
+    coat.color.set(([0xa5a5a0,0,0,0,0xcac5ba,0xb4b09f,0xbcb9ae,0,0xaba7a3,0x83868a,0xc7cbd2,0xbcbdb7,0x526357])[id]);
+    coat.roughness=.47+c.wear*.095;
   }
   const stripe=material(colors[1]),trim=material(colors[2]),alloy=material(0xb4c0ce,.24,.78);
   const dark=material(0x303c4a,.42,.72),steel=material(0x657688,.32,.76),gap=material(0x09111b,.58,.23);
@@ -230,21 +247,12 @@ function assembleStarship(T,c,bot=null,mini=false){
     box(p,ice,last-.044,.06,0,.034,.017,.116);
   }
   // Engine nozzles have different contours, vanes, exposed plumbing and afterburner cores.
-  function drive(x,y,z,r=.29,l=1.36,feed=true){
+  function drive(x,y,z,r=.29,l=1.36){
     const g=part('engine',x,y,z,Math.sign(z)||1);
     g.userData.driveLength=l;
     can(g,coat,0,0,0,r,l,r*.94);
     for(const [pos,width,m] of [[-.42,.094,dark],[-.32,.056,steel],[-.06,.025,panel],[.22,.027,stripe],[.265,.05,stripe],[.437,.054,alloy]]){
       can(g,m,pos*l,0,0,r*1.012,l*width);
-    }
-    if(feed){
-      can(g,alloy,l*.49,0,0,r*.989,r*.34,r*.92);
-      can(g,gap,l*.49+r*.17,0,0,r*.8,.016);
-      can(g,steel,l*.49+r*.19,0,0,r*.247,.043,r*.19);
-      for(let i=0;i<9;i++){
-        const p=mount(g,l*.49+r*.2,0,0);p.rotation.x=i*2*pi/9;
-        box(p,i%3?dark:steel,0,r*.5,0,.027,r*.54,r*.084).rotation.y=.46;
-      }
     }
     // Each unit has a complete aft assembly, from the outer shell to the exhaust throat.
     const aft=mount(g,-l*.5,0,0);
@@ -265,6 +273,14 @@ function assembleStarship(T,c,bot=null,mini=false){
       motors.push([g,-l*.5+(x-.108*q)*r,y*r,z*r,q*r]);
     }
     ring(dark,0,1.06,.19);ring(alloy,.105,1.036,.052);
+    if(v===0&&id===0){
+      ring(dark,-.347,.784,.681,.724);
+      ring(steel,-1.585,.642,2.023,.553);
+      for(let j=0;j<7;j++)ring(j>4?stripe:alloy,-.683-j*.266,.706-j*.018,.086);
+      ribs(10,-1.467,.614,1.734,.069,nickel);
+      nozzle(-2.709,0,0,.613);
+      return g;
+    }
     switch(v){
       case 0: // exposed concentric ion rings
         ring(steel,-.69,.941,1.38,.756);
@@ -395,7 +411,10 @@ function assembleStarship(T,c,bot=null,mini=false){
     }
     skin(coat,0,1,-.5,.5,.109);
     for(const t of [.16,.34,.688,.812,.961])skin(dark,t,t+.009,-.47,.47,.113);
-    skin(stripe,.366,.581,-.476,.48,.122);skin(trim,.604,.635,-.437,.471,.122);
+    if(id===0){
+      skin(stripe,.29,.51,-.476,.48,.122);
+      for(let j=0;j<5;j++)skin(stripe,.619+j*.036,.639+j*.036,-.116,.41,.12);
+    }else{skin(stripe,.366,.581,-.476,.48,.122);skin(trim,.604,.635,-.437,.471,.122)}
     skin(stripe,.829,.949,-.482,.487,.124);
     skin(steel,.096,.77,-.49,-.361,.131);
     for(let i=0;i<7;i++)skin(i===1?hot:gap,.166+.071*i,.205+.071*i,-.478,-.387,.137);
@@ -443,18 +462,20 @@ function assembleStarship(T,c,bot=null,mini=false){
     const level=t=>y+Math.sin(angle)*span*t,dist=t=>sign*(inner+Math.cos(angle)*span*t);
     const set=[[g,0,0]];
     if(fire)set.push([weapon(x+shift-.05,level(1),dist(1),id===0?1.21:.75),span,0]);
-    if(prop)set.push([drive(x-.178,level(.148)+(angle<0?-.068:.068),dist(.148),.256,1.39),span*.148,(angle<0?-.068:.068)]);
+    if(prop){
+      const offset=angle<0?-.143:.143;
+      const d=drive(x+.041,level(.153)+offset,dist(.153),.276,1.53);
+      turbine(d,.769,.276,15,2);
+      can(d,coat,.577,0,0,.29,.373,.282);
+      can(d,stripe,.393,0,0,.292,.055);
+      set.push([d,span*.153,offset]);
+    }
     joints.push({set,angle,sign,y,inner});
     // Keep the engine and its nose, tail and struts on the same rotating hardpoint.
     return (engine,station,above=0)=>{
       set.push([engine,station*span,above]);
       return engine;
     };
-  }
-  function fin(x,y,z,w,h,m=stripe){
-    const f=mount(base,x,y,z);f.rotation.x=pi/2;
-    plate(f,coat,[[-w*.5,0],[w*.5,0],[-w*.106,-h],[-w*.62,-h]],0,.089);
-    plate(f,m,[[-w*.58,-h*.77],[w*.006,-h*.77],[-w*.108,-h*.974],[-w*.61,-h*.974]],0,.101);
   }
   // Wedge plates are defined by their actual outer skin, including the slopes.
   function skin(g,m,points){
@@ -464,7 +485,8 @@ function assembleStarship(T,c,bot=null,mini=false){
     geo.setIndex(points.length===3?[0,1,2]:[0,1,2,0,2,3]);geo.computeVertexNormals();
     mesh(g,m,geo,0,0,0);
   }
-  const signature=id>0&&id<=3;
+  // Pilots on enclosed ships appear on the cabin projector.
+  const internalCrew=[1,2,3,4,9,10,11,12].includes(id);
   const nickel=material(0x84878a,.55,.38),recess=material(0x171c23,.77,.16);
   const chalk=material(coat.color.clone().multiplyScalar(.79),.52,.29);
   const redOxide=material(0x923727,.6,.41),brass=material(0xc59d5d,.43,.56);
@@ -824,7 +846,7 @@ function assembleStarship(T,c,bot=null,mini=false){
       can(panelRoot,steel,0,0,0,.503,.174,.503,'z',6);
       can(panelRoot,panel,0,0,s*.12,.327,.107,.327,'z',6);
       can(panelRoot,recess,0,0,s*.192,.171,.065,.171,'z',6);
-      drive(-.656,.009,s*.238,.147,.299,false);
+      drive(-.656,.009,s*.238,.147,.299);
       weapon(.524,-.441,s*.224,.546);
     }
     const n=[8,6,12,5,4,10][house];
@@ -842,130 +864,599 @@ function assembleStarship(T,c,bot=null,mini=false){
     can(base,nickel,0,.696,0,.291,.081,.213,'y',8);
     socket=[0,.721,0];
   }
-  let socket=[-.72,.356,0];
-  if(id===0){
-    loft(base,coat,[[-2,0,.416,.354],[-.69,.014,.464,.407],[.397,0,.33,.289],[2.316,0,.154,.151]],8);
-    can(base,alloy,2.462,0,0,.152,.312,.101,'x',8);
-    can(base,stripe,2.291,0,0,.164,.131,.154,'x',8);
-    can(base,dark,2.578,0,0,.121,.027,.121,'x',8);
-    canopy(-.034,.268,0,1.04);
-    for(const s of pair){
-      for(const k of pair)wing(s,k*.308,-.83,k*.124,.24,2.57,-.27,.717,1.731,true);
-      const flank=mount(base,1.024,0,s*.232);flank.rotation.y=s*.094;
-      box(flank,stripe,0,0,0,2.365,.108,.031);
-      for(let j=0;j<5;j++)box(flank,j%2?alloy:gap,.768-j*.071,0,s*.021,.031,.101,.01);
-      beam(base,steel,[.377,.259,s*.139],[2.261,.14,s*.061],.016);
-      box(base,dark,-1.641,.347,s*.139,.486,.073,.19);
-      for(let j=0;j<5;j++)box(base,alloy,-1.814+.083*j,.39,s*.139,.036,.034,.161);
-    }
-    for(let j=0;j<6;j++)box(base,j%2?panel:steel,.707+j*.23,.245-.015*j,0,.025,.011,.176-.012*j).rotation.z=-.067;
-    grill(base,-1.129,.38,0);
-    socket=[-.718,.386,0];
-  }else if(id===1){
-    freighter();
-  }else if(id===2){
-    twinIon();
-  }else if(id===3){
-    destroyer();
-  }else if(id===4||id===6){
-    const jedi=id===6;
-    plate(base,coat,[[-1.562,-1.427],[2.356,-(jedi?.062:.596)],[2.356,jedi?.062:.596],[-1.562,1.427]],0,.299);
-    loft(base,stripe,[[-1.664,.104,.798,.224],[-.472,.138,.614,.378],[.468,.048,.43,.259],[2.36,0,jedi?.047:.23,.181]]);
-    canopy(jedi?-.511:.062,.348,0,1.32);
-    for(const s of pair){
-      wing(s,.047,-.729,0,1.06,1.554,-.213,.875,1.51);
-      drive(-1.032,.099,s*.871,jedi?.244:.361,1.591);
-      if(!jedi){fin(-1.156,.318,s*.894,.83,.775);fin(-1.156,-.119,s*.894,.73,-.567)}
-      else fin(-1.279,.176,s*.413,.73,.467);
-      beam(base,trim,[-1.474,.17,s*1.31],[2.247,.17,s*(jedi?.063:.533)],.032);
-      grill(base,.611,.156,s*.473,4);
-    }
-    socket=jedi?[-.336,.181,-.744]:[-.86,.411,0];
-  }else if(id===5){
-    loft(base,coat,[[-1.491,0,.273,.189],[.641,0,.249,.233],[1.269,0,.669,.411],[2.334,0,.495,.318],[2.497,0,.302,.166]]);
-    canopy(1.543,.279,0,1.151);
-    for(const s of pair){
-      const onWing=wing(s,.033,-.397,0,.149,1.426,-.153,1.179,1.414,false,false);
-      const nacelle=onWing(drive(.056,0,s*1.311,.351,1.61),.91,-.038);
-      const frame=mount(nacelle,-.056,0,-s*1.311);
-      orb(frame,coat,.867,0,s*1.311,.328,.338,.338);
-      can(frame,stripe,.671,0,s*1.311,.339,.121);
-      for(let j=0;j<4;j++){
-        const a=pi*j/2+.785;
-        beam(frame,alloy,[-.374,.314*Math.sin(a),s*1.311+.314*Math.cos(a)],[-2.553,.314*Math.sin(a),s*1.311+.314*Math.cos(a)],.038);
+  // Cross sections run aft to fore, measured at the roof, keel and widest chine.
+  // Return the corners too, so the glass mullions can follow the curved deck.
+  function shell(g,m,rows){
+    const rings=rows.map(([x,roof,keel,w,flat=.63,shoulder=.27])=>{
+      const h=roof-keel;
+      return [[x,roof,-w*flat],[x,roof,w*flat],[x,roof-h*shoulder,w],
+        [x,keel+h*.24,w],[x,keel,w*.71],[x,keel,-w*.71],
+        [x,keel+h*.24,-w],[x,roof-h*shoulder,-w]];
+    });
+    for(let j=1;j<rings.length;j++){
+      const a=rings[j-1],b=rings[j];
+      for(let i=0;i<8;i++){
+        const k=(i+1)%8;
+        skin(g,m,[a[i],a[k],b[k],b[i]]);
       }
-      can(frame,steel,-2.487,0,s*1.311,.353,.116);
-      can(frame,hot,-2.55,0,s*1.311,.254,.022);
-      beam(base,trim,[.99,.331,s*.293],[2.304,.278,s*.187],.044);
-      weapon(2.194,-.261,s*.381,.642);
-      for(let i=0;i<8;i++)can(base,i%2?dark:panel,-1.414+.15*i,0,s*.208,.112,.134);
     }
-    socket=[.654,.236,0];
-  }else if(id===7){
-    can(base,alloy,-1.341,0,0,.025,2.965,.286);
-    loft(base,coat,[[-.733,0,.247,.249],[.65,0,.435,.355],[1.61,0,.374,.316],[2.475,0,.068,.068]],14);
-    canopy(.447,.233,0,1.093);
-    for(const s of pair){
-      const onWing=wing(s,.072,.642,0,.204,2.171,.169,.66,1.378,false,false);
-      const nacelle=onWing(drive(.766,.14,s*2.013,.287,1.32),.922,.01);
-      const frame=mount(nacelle,-.766,-.14,-s*2.013);
-      orb(frame,alloy,1.419,.14,s*2.013,.451,.251,.251);
-      can(frame,alloy,2.009,.14,s*2.013,.084,.517,.006);
-      can(frame,alloy,-.995,.14,s*2.013,.018,2.31,.18);
-      weapon(1.433,-.221,s*.269,.658);
-    }
-    socket=[-.39,.321,0];
-  }else if(id===8){
-    loft(base,coat,[[-1.797,0,.273,.299],[.421,0,.49,.492],[1.464,0,.411,.419],[2.254,0,.16,.194]]);
-    canopy(.897,.417,0,1.109);canopy(-.412,.433,0,.984);
-    for(const s of pair){
-      wing(s,0,-.173,0,.39,3.017,-.357,.867,1.511);
-      for(const k of pair)wing(s,k*.439,-.512,k*.137,.761,2.495,-.381,.463,.937,false,false);
-      drive(-.399,0,s*.819,.494,1.886);
-      box(base,stripe,1.414,.078,s*.315,1.373,.11,.061).rotation.y=s*.212;
-    }
-    socket=[-1.118,.336,0];
-  }else if(id===9||id===11){
-    const troop=id===11;
-    loft(base,coat,[[-2.031,.121,.43,.392],[-1.26,0,.791,.703],[.785,-.073,.768,.64],[1.983,-.243,.466,.314],[2.19,-.18,.359,.218]]);
-    canopy(1.257,.332,0,1.387);
-    if(troop)canopy(.318,.591,0,.984);
-    for(const s of pair){
-      const onWing=wing(s,troop?-.137:.216,-.284,.431,.47,troop?2.923:1.611,-.592,.703,1.763,false,false);
-      if(troop)drive(-.657,.893,s*.432,.29,2.631);
-      else onWing(drive(-.657,.561,s*1.537,.576,2.16),.959,-.105);
-      weapon(1.448,-.256,s*.639,.685);
-      box(base,troop?gap:panel,-.326,-.083,s*.724,1.449,.839,.075);
-      box(base,stripe,-.326,.261,s*.776,1.634,.144,.046);
-      for(let j=0;j<7;j++)box(base,steel,-.947+.21*j,-.173,s*.779,.027,.564,.019);
-      if(troop)orb(cab,glass,-.586,.183,s*1.983,.35,.35,.35);
-      else fin(-1.441,.451,s*.538,.987,.472);
-    }
-    socket=troop?[-.866,.637,0]:[.139,.574,0];
-  }else if(id===10){
-    loft(base,coat,[[-1.712,0,.62,.45],[.692,0,.684,.459],[1.457,-.213,.648,.396],[2.102,-.368,.423,.324]]);
-    fin(-.487,.256,0,1.794,2.143,panel);
-    canopy(1.573,.064,0,1.12);
-    box(cab,glass,1.752,-.081,0,.584,.078,1.062).rotation.z=-.242;
-    for(const s of pair){
-      wing(s,-.594,-.471,0,.591,3.362,-1.128,.61,1.868);
-      drive(-1.558,.002,s*.358,.273,.657,false);
-      box(base,panel,-.405,.181,s*.604,1.223,.235,.187);
-    }
-    socket=[.714,.434,0];
-  }else{
-    orb(base,stripe,-.634,.024,0,1.484,.58,1.456);
-    orb(base,dark,-.818,-.057,0,1.474,.462,1.32);
-    loft(base,coat,[[-1.476,.398,.581,.351],[-.44,.478,.756,.631],[.656,.301,.491,.469],[2.163,.336,.376,.362]]);
-    canopy(.013,.783,0,1.47);
-    for(const s of pair){
-      wing(s,.08,-.394,.351,1.041,2.238,-.106,.784,1.115,false,false);
-      can(base,alloy,-.472,.373,s*1.057,.401,.511,.399,'z');
-      weapon(1.754,.344,s*.311,.664);
-      drive(-1.526,.254,s*.498,.293,.978,false);
-    }
-    socket=[-.962,.801,0];
+    for(const ring of [rings[0],rings.at(-1)])for(let j=1;j<7;j++)skin(g,m,[ring[0],ring[j],ring[j+1]]);
+    return rings;
   }
+  function windshield(g,rows,posts,edge=alloy,t=.022){
+    const rings=shell(g,glass,rows);
+    for(const j of posts)for(const i of [6,7,0,1,2])beam(g,edge,rings[j][i],rings[j][(i+1)%8],t);
+    for(const i of [0,1,3,6])for(let j=1;j<rows.length;j++)beam(g,i===0||i===1?edge:dark,rings[j-1][i],rings[j][i],t*.88);
+  }
+  function hatch(g,x,y,z,w,h,s,m=panel){
+    const p=mount(g,x,y,z);
+    box(p,recess,0,0,0,w,h,.018);
+    box(p,m,0,0,s*.012,w*.93,h*.91,.018);
+    for(const dx of pair)for(const dy of pair)can(p,steel,dx*w*.408,dy*h*.356,s*.024,.013,.012,.013,'z',6);
+    box(p,dark,w*.15,h*.22,s*.026,w*.36,h*.086,.016);
+    return p;
+  }
+  function turbine(g,x,r,bladeCount,spokes){
+    const hub=mount(g,x,0,0);hub.scale.setScalar(r);
+    can(hub,recess,.048,0,0,.94,.099);
+    rim(hub,alloy,.123,0,0,.968,.067,false);
+    rim(hub,dark,.11,0,0,.81,.069,false);
+    for(let i=0;i<bladeCount;i++){
+      const p=mount(hub,.109,0,0);p.rotation.x=i*2*pi/bladeCount;
+      box(p,i%3?dark:steel,0,.51,0,.049,.561,.068).rotation.y=.36;
+    }
+    for(let i=0;i<spokes;i++){
+      const p=mount(hub,.194,0,0);p.rotation.x=i*2*pi/spokes;
+      box(p,alloy,0,.512,0,.104,.884,.077);
+    }
+    can(hub,steel,.17,0,0,.259,.253,.164);
+    can(hub,gap,.304,0,0,.13,.036);
+    can(hub,alloy,.327,0,0,.056,.034);
+  }
+  function vertical(g,m,x,y,z,points,thick=.061){
+    const f=mount(g,x,y,z);f.rotation.x=pi/2;
+    plate(f,m,points.map(([x,y])=>[x,-y]),0,thick);
+    return f;
+  }
+  function rail(g,m,points,r){
+    for(let i=1;i<points.length;i++)beam(g,m,points[i-1],points[i],r);
+  }
+  // Compact lifting surfaces and variable incidence stabilizers attach at
+  // their pivot, including any weapons and pods bolted onto them.
+  function pivot(s,x,y,inner,angle,stowed){
+    const g=part('wings',x,y,s*inner,s),set=[[g,0,0]];
+    joints.push({set,angle,sign:s,y,inner,stowed});
+    return {g,attach(node,span,offset=0){set.push([node,span,offset]);return node}};
+  }
+  function roundHatch(g,x,y,z,r){
+    can(g,dark,x,y,z,r,.024,r,'y',16);
+    can(g,nickel,x,y+.013,z,r*.85,.028,r*.85,'y',16);
+    can(g,panel,x,y+.03,z,r*.61,.018,r*.61,'y',12);
+    box(g,steel,x,y+.043,z,r*.99,.012,r*.13);
+  }
+  function xWing(){
+    shell(base,coat,[[-2.07,.33,-.37,.43],[-1.29,.397,-.389,.455],[-.57,.398,-.369,.405],
+      [.34,.276,-.299,.322],[2.37,.128,-.164,.162],[2.68,.05,-.11,.127]]);
+    shell(base,steel,[[2.36,.138,-.165,.166],[2.48,.116,-.149,.156],[2.71,.049,-.109,.131]]);
+    shell(base,panel,[[2.5,.117,-.152,.157],[2.732,.042,-.105,.13]]);
+    if(house)canopy(-.026,.297,0,1);
+    else{
+      seats.push([0,.49,0,1]);
+      windshield(cab,[[-.614,.47,.289,.274],[-.466,.66,.314,.289],[-.153,.643,.298,.27],
+        [.542,.309,.228,.206]],[0,1,2,3],nickel);
+    }
+    for(const s of pair){
+      for(const k of pair)wing(s,k*.309,-.83,k*.143,.24,2.58,-.22,.73,1.79,true);
+      const rail=mount(base,1.19,-.017,s*.259);rail.rotation.y=s*.081;
+      box(rail,stripe,0,0,0,2.277,.149,.028);
+      box(rail,coat,-.37,-.051,0,.946,.041,.044);
+      for(let j=0;j<5;j++)box(rail,j%2?coat:dark,.955-j*.061,.007,s*.017,.028,.117,.012);
+      beam(base,nickel,[.39,.274,s*.194],[2.348,.126,s*.089],.014);
+      hatch(base,-1.58,.014,s*.45,.67,.31,s);
+      box(base,dark,-1.634,.369,s*.139,.53,.061,.199);
+      for(let j=0;j<6;j++)box(base,alloy,-1.839+.083*j,.402,s*.139,.036,.034,.164);
+      for(let j=0;j<3;j++)can(base,j===0?ice:steel,-2.085,0,s*(.104+j*.107),.042,.056);
+    }
+    for(const side of pair){
+      const trench=mount(base,.992,.005,side*.279);trench.rotation.y=side*.081;
+      box(trench,dark,-.248,-.091,0,1.43,.042,.034);
+      for(let j=0;j<8;j++)box(trench,nickel,-.877+.089*j,-.091,side*.023,.042,.025,.022);
+      can(trench,alloy,-.183,-.092,side*.016,.014,.788);
+    }
+    grill(base,-1.185,.394,0);
+    socket=[-.81,.398,0];
+  }
+  function interceptor(){
+    // RZ-1: an arrowhead with a split, blunt bow and vertical rudders.
+    shell(base,stripe,[[-1.65,.17,-.24,.426],[-.97,.396,-.281,.616],[.13,.378,-.234,.468],[.83,.154,-.2,.369],[2.07,.008,-.122,.223]]);
+    for(const s of pair){
+      const half=mount(base,0,0,0);half.scale.z=s;
+      const rows=[[-1.31,1.03,.226,-.253],[-.442,1.207,.214,-.29],[.403,.99,.143,-.232],[1.93,.528,.046,-.143],[2.15,.384,.033,-.112]];
+      const ribs=rows.map(([x,z,t,b])=>[[x,t,.035],[x,t-.026,z*.76],[x,t-.105,z],[x,b+.031,z],[x,b,.035]]);
+      for(let i=1;i<ribs.length;i++)for(let j=0;j<5;j++){
+        const a=ribs[i-1],b=ribs[i],k=(j+1)%5;
+        skin(half,j===2?nickel:coat,[a[j],a[k],b[k],b[j]]);
+      }
+      skin(half,steel,ribs[4].slice(0,4));skin(half,panel,[ribs[4][0],ribs[4][3],ribs[4][4]]);
+      skin(half,stripe,[[.487,.166,.031],[.487,.158,.358],[2.145,.042,.172],[2.145,.044,.031]]);
+      rail(half,alloy,rows.map(([x,z,t])=>[x,t-.099,z]),.021);
+      for(let i=0;i<3;i++)beam(half,steel,[1.412+i*.1,.105-i*.01,.32],[1.412+i*.1,.079-i*.008,.52-i*.019],.013);
+      grill(half,.27,.144,.659,4,.237);
+      beam(half,nickel,[.208,.169,.451],[1.979,.039,.231],.015);
+      beam(half,alloy,[.443,.088,.867],[1.865,.004,.449],.019);
+      hatch(half,-1.392,-.015,.449,.366,.232,1);
+      const p=pivot(s,-1.014,.049,.916,.02,1.016);
+      const span=[.418,.836,.751,.514,.982,.843][style],tip=[.943,1.57,.594,.895,-.671,.979][style];
+      plate(p.g,coat,[[-.477,0],[1.374,0],[tip+.436,s*span],[tip-.449,s*span]],0,.126);
+      plate(p.g,stripe,[[.125,0],[.521,0],[tip+.101,s*span],[tip-.14,s*span]],0,.144);
+      for(const k of pair){
+        const fin=mount(p.g,0,0,0);fin.scale.y=k;
+        const h=(k>0?1.015:.736)*[1,.82,1.03,1.31,.781,.927][style];
+        const x=[-.731,-.15,-.91,-.82,-1.131,-.61][style];
+        vertical(fin,coat,0,0,0,[[-.731,.132],[.388,.126],[x+.517,h],[x,h]],.082);
+        vertical(fin,stripe,0,0,0,[[x+.01,h*.8],[x+.612,h*.8],[x+.539,h*.952],[x,h*.952]],.094);
+        beam(fin,steel,[-.731,.132,0],[x,h,0],.021);
+        if(style===2||style===5)vertical(fin,panel,0,0,s*span*.8,[[.063,0],[.604,0],[.13,h*.58],[-.157,h*.55]]);
+      }
+      const d=drive(-.936,.146,s*.914,.349,1.73);
+      turbine(d,.86,.337,14,3);
+      for(let j=0;j<4;j++)can(d,j===1?brass:nickel,-.702+j*.093,0,0,.359,.052);
+      p.attach(weapon(-1.01+tip,.05,s*(span+.916),.872),span);
+    }
+    if(house)canopy(-.206,.35,0,1.283);
+    else{
+      seats.push([-.172,.58,0,1.16]);
+      const dome=mount(cab,-.228,.305,0);
+      orb(dome,glass,0,.04,0,.765,.435,.395);
+      for(const x of [-.488,-.412,.426]){
+        const ring=can(dome,alloy,x,.04,0,1,.033,1,'x',36);
+        ring.scale.set(.45*Math.sqrt(1-(x/.765)**2),1,.408*Math.sqrt(1-(x/.765)**2));
+      }
+      for(const s of pair)beam(dome,alloy,[-.573,.032,s*.351],[.574,.032,s*.351],.033);
+    }
+    socket=[-1.241,.331,0];
+  }
+  function goldBomber(){
+    // Open truss outriggers with actual slip rings around the aft nozzles.
+    shell(base,steel,[[-1.35,.136,-.207,.26],[.73,.244,-.236,.296],[1.413,.173,-.16,.315]]);
+    shell(base,coat,[[.746,.226,-.26,.267],[1.166,.343,-.327,.56],[2.214,.276,-.256,.51],[2.594,.054,-.146,.341]]);
+    if(house)canopy(1.758,.282,0,1.08);
+    else{
+      seats.push([1.76,.41,0,1.06]);
+      windshield(cab,[[1.126,.36,.266,.331],[1.432,.593,.277,.383],[1.901,.563,.25,.349],[2.37,.203,.148,.337]],[0,1,2,3],chalk,.032);
+      box(cab,coat,1.65,.584,0,.474,.049,.398).rotation.z=-.064;
+      for(const s of pair)beam(cab,alloy,[1.634,.629,s*.055],[2.273,.629,s*.055],.021);
+      can(cab,steel,1.609,.621,0,.094,.074,.079,'y');
+    }
+    for(const s of pair){
+      for(let j=0;j<3;j++){
+        const z=s*(.064+.062*j);
+        rail(base,j===1?brass:alloy,[[-1.317,.146,z],[-1.207,.263,z],[-.49,.278,z],[-.302,.274,z+s*.094],[.477,.29,z+s*.102],[.635,.239,z]],.019);
+      }
+      const p=pivot(s,-.24,0,.213,.011,.82);
+      const span=[1.182,1.308,1.546,1.208,1.61,1.416][style],x=[-.095,.484,-.265,-.12,-.749,-.19][style];
+      plate(p.g,steel,[[-1,0],[.67,0],[x+.49,s*span],[x-.57,s*span]],0,.168);
+      for(const k of pair){
+        beam(p.g,alloy,[k*.595,0,0],[x+k*.416,0,s*span],.103);
+        for(let j=0;j<7;j++){
+          const t=j*.121+.09;
+          box(p.g,j===1||j===5?stripe:panel,k*.321+x*t,.092,s*span*t,.592,.045,.121);
+        }
+        beam(p.g,brass,[k*.206,.123,0],[x+k*.213,.123,s*span],.021);
+      }
+      if(style===3)vertical(p.g,coat,0,0,s*.52,[[-.69,0],[.381,0],[-.287,.543],[-.574,.54]]);
+      const d=p.attach(drive(x,0,s*(span+.213),.344,1.622),span);
+      orb(d,coat,.831,0,0,.327,.342,.342);
+      can(d,stripe,.717,0,0,.348,.141);can(d,alloy,.821,0,0,.346,.027);
+      const reach=[2.545,2.718,2.492,2.656,2.71,2.754][v];
+      for(let j=0;j<4;j++){
+        const cage=mount(d,0,0,0);cage.rotation.x=pi*.25+j*pi*.5;
+        const radius=v===0?.321:.416;
+        beam(cage,alloy,[-.672,radius,0],[-reach,radius,0],.032);
+        box(cage,dark,-reach+.182,radius,0,.24,.063,.084);
+        box(cage,panel,-.768,radius,0,.557,.087,.116);
+        beam(cage,brass,[-.488,radius+.041,0],[-1.016,radius+.048,0],.013);
+      }
+      for(const [offset,m,r] of [[0,steel,.034],[.102,alloy,.023],[.211,nickel,.031]])rim(d,m,-reach+offset,0,0,v?.416:.321,r,false);
+      for(let j=0;j<8;j++){
+        const pipe=mount(base,-.163,.039,s*.238);pipe.rotation.x=j*pi/4;
+        can(pipe,j%3?brass:alloy,-.139,.099,0,.021,2.04);
+        can(pipe,dark,.674,.099,0,.035,.138);
+      }
+      for(let i=0;i<9;i++){
+        const x=-1.201+i*.211;
+        box(base,i%3?nickel:panel,x,.159,s*.112,.173,.128,.146);
+        can(base,i%3?steel:brass,x,.213,s*.112,.057,.072,.05,'y',8);
+      }
+      beam(base,stripe,[1.234,.352,s*.392],[2.213,.261,s*.37],.069);
+      beam(base,stripe,[2.213,.261,s*.37],[2.575,.032,s*.218],.068);
+      weapon(2.217,-.179,s*.209,.59);
+    }
+    socket=[.729,.231,0];
+  }
+  function deltaSeven(){
+    // The delta is formed by the two hinged armor shells right up to the tip.
+    shell(base,coat,[[-1.734,.21,-.268,.442],[-.751,.381,-.294,.511],[.26,.264,-.204,.346],[2.62,.041,-.089,.044]]);
+    for(const s of pair){
+      const p=pivot(s,0,0,.024,.014,.672);
+      const aft=[-1.896,-1.029,-2.041,-1.935,-2.264,-1.941][style];
+      const r=[1.572,1.742,1.803,1.624,1.932,1.739][style];
+      const at=(t,z)=>[2.58-(2.58-aft)*t,.065+.166*t-.116*z,s*r*z];
+      const pts=[[0,0],[1,1],[.968,.671],[.907,0]];
+      const top=pts.map(([t,z])=>at(t,z)),bottom=top.map(([x,y,z])=>[x,-.044-y*.67,z]);
+      skin(p.g,coat,top);skin(p.g,panel,bottom);
+      for(let j=0;j<4;j++)skin(p.g,steel,[top[j],top[(j+1)%4],bottom[(j+1)%4],bottom[j]]);
+      function tile(m,a,b,u,v){
+        skin(p.g,m,[[a,u],[a,v],[b,v],[b,u]].map(([t,q])=>{const [x,y,z]=at(t,t*q);return [x,y+.008,z]}));
+      }
+      tile(stripe,.078,.921,.024,.365);tile(stripe,.176,.995,.904,.996);
+      tile(stripe,.654,.917,.432,.627);tile(trim,.423,.889,.82,.838);
+      for(const j of [.348,.492,.642,.777,.904])tile(dark,j,j+.005,.375,.979);
+      for(let j=0;j<7;j++)tile(j===0?trim:nickel,.74+j*.018,.748+j*.018,.662,.793);
+      beam(p.g,alloy,top[0],top[1],.024);
+      if(style===2||style===4)plate(p.g,stripe,[[aft+.21,s*(r-.12)],[aft+.74,s*(r-.33)],[aft-.449,s*(r+.083)]],.114,.072);
+      if(style===3||style===5)vertical(p.g,stripe,aft,.09,s*(r-.131),[[0,0],[.63,0],[.17,.488],[-.081,.521]]);
+      const d=drive(-1.403,-.135,s*.536,.213,.942);
+      can(d,panel,.312,0,0,.238,.433,.087);
+      p.attach(weapon(.381,.203,s*.653,.512),.539,.216);
+      const vent=mount(p.g,-1.161,.156,s*.913);
+      vent.rotation.z=-.043;
+      grill(vent,0,0,0,6,.413);
+      roundHatch(p.g,-1.141,.138,s*1.151,.102);
+      for(let j=0;j<10;j++)box(p.g,j%5?steel:ice,-1.426+j*.164,-.023,s*(1.416-j*.057),.047,.064,.043).rotation.y=-s*.329;
+      beam(base,stripe,[-.377,.351,s*.273],[2.519,.054,s*.028],.022);
+    }
+    if(house)canopy(-.663,.348,0,1.18);
+    else{
+      seats.push([-.647,.481,0,1.25]);
+      windshield(cab,[[-1.349,.381,.188,.252],[-1.13,.589,.271,.307,.41],[-.89,.666,.279,.336,.39],[-.652,.664,.263,.34,.402],[-.417,.592,.253,.322,.376],[.21,.274,.197,.205,.481]],[0,2,5],stripe,.026);
+    }
+    vertical(base,stripe,-1.489,.165,0,[[-.23,0],[.531,0],[.045,.745],[-.328,.769]],.082);
+    vertical(base,coat,-1.489,.165,0,[[-.318,.684],[.072,.668],[.036,.733],[-.325,.751]],.098);
+    socket=[-.553,.154,-.701];
+    can(base,stripe,...socket,.242,.083,.231,'y');
+  }
+  function naboo(){
+    const chrome=material(0xc3d2e3,.159,.9);
+    // Smooth spun shells meet a polished ventral keel and three needle tails.
+    function spindle(g,m,x,y,z,points){
+      const geo=new T.LatheGeometry(points.map(([x,r])=>new T.Vector2(r,x)),40);
+      mesh(g,m,geo,x,y,z).rotation.z=-pi/2;
+    }
+    spindle(base,chrome,0,0,0,[[-3.054,.002],[-2.314,.046],[-1.15,.118],[-.518,.19],[.092,.32],[.49,.363],[1.143,.342],[1.646,.269],[2.17,.124],[2.401,.008]]);
+    spindle(base,coat,0,.041,0,[[-.581,.117],[-.184,.254],[.391,.356],[.842,.374],[1.383,.328],[1.758,.247],[2.163,.106],[2.421,.001]]);
+    if(house)canopy(.33,.325,0,.947);
+    else{
+      seats.push([.283,.389,0,1.04]);
+      orb(cab,glass,.292,.314,0,.552,.285,.252);
+      can(cab,chrome,.065,.315,0,.269,.036,.269).scale.z=.895;
+      for(const s of pair)beam(cab,chrome,[-.176,.323,s*.178],[.762,.361,s*.16],.023);
+    }
+    for(const s of pair){
+      const offset=[0,.678,.177,.294,-.674,-.199][style];
+      const span=[1.719,1.922,2.076,1.786,2.067,1.803][style];
+      const p=pivot(s,.831,.067,.19,.039,.881);
+      const outline=[[-.872,0],[-.598,.193],[-.473,.465],[offset-.398,.823],[offset-.462,1],[offset+.394,1],[offset+.376,.739],[.466,.369],[.816,0]];
+      plate(p.g,coat,outline.map(([x,t])=>[x,s*t*span]),0,.087);
+      rail(p.g,chrome,outline.slice(4).map(([x,t])=>[x,0,s*t*span]),.049);
+      for(const t of [.163,.541,.722])beam(p.g,brass,[-.39+t*offset,.047,s*t*span],[.317+t*offset,.047,s*t*span],.008);
+      if(style===2||style===3)vertical(p.g,chrome,offset-.286,0,s*span*.712,[[-.343,0],[.286,0],[-.749,style===3?.633:.191]]);
+      for(const x of [.806,1.57])beam(base,chrome,[x,.308,s*.171],[x+.11,.264,s*.197],.011);
+      const d=p.attach(drive(.861+offset,.132,s*(span+.19),.26,1.037),span);
+      spindle(d,chrome,0,0,0,[[.392,.251],[.511,.262],[.717,.231],[.876,.14],[.922,.038],[1.423,.002]]);
+      for(let j=0;j<8;j++){
+        const trim=mount(d,0,0,0);trim.rotation.x=j*pi/4;
+        box(trim,nickel,.376,.268,0,.154,.012,.018);
+      }
+      can(d,coat,.32,0,0,.27,.409,.263);
+      rim(d,chrome,.521,0,0,.259,.019,false);
+      spindle(d,chrome,0,0,0,[[-3.09,.003],[-1.594,.073],[-.924,.171],[-.653,.195]]);
+      for(let j=0;j<5;j++)can(d,j%2?hot:alloy,-.919-j*.073,0,0,.181-j*.014,.043);
+      weapon(1.561,-.121,s*.206,.426);
+      beam(base,chrome,[1.183,.083,s*.345],[2.397,.046,s*.013],.021);
+    }
+    socket=[-.4,.231,0];
+    can(base,chrome,...socket,.199,.081,.185,'y');
+  }
+  function recon(){
+    shell(base,coat,[[-2.03,.246,-.237,.243],[-.121,.423,-.411,.493],[1.367,.319,-.354,.381],[2.255,.048,-.134,.223]]);
+    for(const s of pair){
+      wing(s,0,-.173,0,.39,3.85,-.424,.783,1.446);
+      for(const k of pair)wing(s,k*.543,-.532,k*.118,.807,2.861,-.425,.451,1.203,false,false);
+      const d=drive(-.409,0,s*1.012,.511,1.794);
+      turbine(d,.902,.516,19,3);
+      for(let j=0;j<3;j++)can(d,j===1?stripe:chalk,.554+j*.103,0,0,.524,.092);
+      for(let j=0;j<7;j++)box(d,j===3?stripe:nickel,-.439+j*.128,.503,0,.105,.038,.203);
+      beam(base,stripe,[.427,.058,s*.449],[2.199,-.017,s*.223],.071);
+      beam(base,stripe,[1.273,.34,s*.113],[2.191,.064,s*.079],.079);
+      hatch(base,.892,-.108,s*.42,.491,.169,s);
+      can(base,dark,-2.054,.118,s*.111,.043,.706);
+      can(base,alloy,-2.379,.118,s*.111,.033,.164);
+    }
+    canopy(.913,.342,0,1.022);
+    canopy(-.147,.395,0,.894);
+    shell(base,stripe,[[-1.66,.485,.199,.211],[-1.167,.621,.222,.319],[-.523,.437,.218,.328]]);
+    seats.push([-1.746,.397,0,.68]);
+    windshield(cab,[[-2.04,.311,.152,.202],[-1.748,.535,.217,.276],[-1.446,.529,.276,.239]],[0,1,2],nickel);
+    socket=[-.93,.556,0];
+  }
+  function crest(){
+    // ST-70 cargo hold. The cockpit is built into the upper forward hull.
+    shell(base,coat,[[-2.166,.213,-.136,.326],[-1.648,.536,-.518,.651],[-.958,.653,-.839,.78],
+      [.784,.614,-.865,.806],[1.513,.543,-.871,.706],[2.169,.172,-.777,.488],[2.233,.062,-.672,.377]]);
+    shell(base,nickel,[[-1.465,-.508,-.62,.547],[-.941,-.631,-.905,.642],[1.661,-.651,-.921,.565],[2.089,-.612,-.819,.439]]);
+    shell(base,panel,[[-1.709,.567,.375,.399],[-.265,.727,.509,.525],[1.015,.687,.411,.579],[1.328,.558,.269,.581]]);
+    seats.push([1.544,.576,0,1.368]);
+    const height=[.694,.842,.623,.701,.533,.792][house];
+    const l=[1.154,1.07,.922,.587,1.042,.937][house];
+    const nose=[2.194,2.257,2.172,2.153,2.231,2.19][house];
+    const rows=[[l-.261,height-.033,.247,.513],[l,height,.226,.557],
+      [1.617,height-.01,.221,.544],[nose,.234,.113,.469]];
+    if(house===1||house===5)rows.splice(3,0,[1.976,height*.788,.154,.529,.514]);
+    if(house===3)rows.splice(1,0,[.967,height+.067,.244,.55]);
+    windshield(cab,rows,rows.map((_,i)=>i),house===2?coat:alloy,house===2?.053:.028);
+    shell(cab,coat,[[l-.271,height-.03,height-.116,.395],[1.633,height+.019,height-.051,.385],[1.753,height-.068,height-.108,.378]]);
+    if(house===5)sensor(cab,1.277,height,0,.617,0);
+    if(house!==1)beam(cab,nickel,[1.629,height,0],[nose,.235,0],.022);
+    for(const s of pair){
+      // Nested armor around the ramp and recessed civilian side door.
+      const flank=mount(base,0,0,s*.796);flank.rotation.y=-s*.012;
+      hatch(flank,.008,-.169,0,.792,.977,s);
+      hatch(flank,.626,-.136,0,.35,.88,s,chalk);
+      hatch(flank,-.631,-.148,0,.369,.922,s,nickel);
+      for(const k of pair)box(flank,alloy,k*.354,-.144,s*.029,.035,.891,.03);
+      for(let i=0;i<8;i++){
+        box(flank,i%3?panel:steel,-.636+i*.18,.367,s*.001,.143,.123,.032);
+        box(flank,brass,-.686+i*.18,.232,s*.029,.176,.075,.017);
+        box(flank,dark,-.683+i*.18,-.559,s*.031,.132,.043,.033);
+      }
+      const cheek=mount(base,1.796,-.297,s*.617);cheek.rotation.y=s*.289;
+      hatch(cheek,.036,-.021,0,.49,.537,s);
+      box(cheek,brass,.169,.022,s*.029,.056,.461,.034);
+      for(let j=0;j<4;j++)box(cheek,alloy,-.182+j*.068,.047,s*.031,.029,.288,.024);
+      box(base,steel,2.181,-.322,s*.357,.091,.706,.063);
+      box(base,white,2.227,-.052,s*.334,.024,.071,.104);
+      box(base,brass,2.214,-.433,s*.201,.041,.309,.066);
+      const p=pivot(s,-.79,.361,.462,.375,.93);
+      const span=[1.216,1.437,1.583,1.396,1.647,1.315][style];
+      const dx=[0,.592,.155,-.221,-.759,0][style];
+      plate(p.g,panel,[[-1.093,0],[1.384,0],[.713+dx,s*span],[-.899+dx,s*span]],0,.246);
+      plate(p.g,coat,[[-1.038,0],[1.344,0],[.693+dx,s*span],[-.872+dx,s*span]],.136,.066);
+      for(const x of [-.761,-.261,.057,.611])beam(p.g,nickel,[x,.17,0],[x+dx,.17,s*span],.027);
+      if(style===3||style===5)vertical(p.g,coat,dx-.657,0,s*.53,[[-.461,0],[.56,0],[-.25,.716],[-.669,.723]]);
+      const d=p.attach(drive(-.731+dx,.671,s*(span+.462),.582,2.416),span);
+      for(const [x,m,r,w] of [[1.13,nickel,.612,.266],[.958,dark,.586,.049],[.848,alloy,.595,.119],[.568,brass,.579,.104],[-.479,brass,.597,.117],[-.623,steel,.601,.077]]){
+        can(d,m,x,0,0,r,w,r,'x',32);
+      }
+      for(let i=0;i<12;i++){
+        const cover=mount(d,.192,0,0);cover.rotation.x=i*pi/6;
+        box(cover,i%3?panel:steel,0,.567,0,.61,.038,.136);
+        for(let j=0;j<4;j++)box(cover,dark,-.134+.078*j,.592,0,.034,.019,.116);
+      }
+      turbine(d,1.225,.579,26,0);
+      rim(d,steel,1.366,0,0,.222,.041,false);
+      orb(d,dark,1.326,0,0,.153,.194,.194);
+      can(base,steel,1.556,-.077,s*.686,.148,.796);
+      can(base,brass,1.793,-.077,s*.686,.155,.129);
+      weapon(1.97,-.079,s*.684,.711);
+    }
+    for(let j=0;j<3;j++)grill(base,-.568+j*.409,.712,0,7,.332);
+    socket=[-.394,.728,0];
+  }
+  function shuttle(){
+    // The Lambda fuselage is a short cargo box under one towering dorsal fin.
+    shell(base,coat,[[-1.393,.416,-.427,.937],[-.499,.496,-.452,.944],[.509,.481,-.426,.931],[.831,.27,-.339,.721],[1.134,.088,-.364,.431]]);
+    shell(base,panel,[[.693,.201,-.216,.42],[1.398,.016,-.539,.392]]);
+    shell(base,coat,[[1.027,.153,-.351,.46],[1.329,.118,-.663,.61],[2.114,-.172,-.688,.62],[2.499,-.353,-.591,.442]]);
+    seats.push([1.789,.017,0,1.03]);
+    const h=[.1,.287,.162,.204,.04,.169][house];
+    const w=[.576,.526,.638,.562,.623,.579][house];
+    shell(cab,glass,[[1.187,h+.063,-.133,w*.811],[1.546,h,-.178,w],[2.232,-.206,-.386,w],[2.443,-.326,-.427,w*.813]]);
+    shell(cab,coat,[[1.142,h+.107,h-.026,w*.733],[1.559,h+.05,h-.053,w*.868],[2.042,-.117,-.198,w*.864]]);
+    for(let j=-house;j<=house;j++)beam(cab,steel,[2.036,-.137,j*.091],[2.43,-.34,j*.087],.013);
+    if(house===5)sensor(cab,1.48,h,0,.681,1);
+    const spine=part('wings');
+    const height=[2.843,2.353,2.652,2.978,2.442,2.556][style];
+    const tip=[-1.728,-.628,-1.909,-1.348,-2.148,-1.519][style];
+    const f=mount(spine,0,.441,0);
+    vertical(f,coat,0,0,0,[[-1.394,0],[.621,0],[tip+.691,height],[tip,height]],.194);
+    for(const s of pair){
+      const a=(t,q)=>[-1.394+(tip+1.394)*t+q*(2.015-1.324*t),t*height,s*.103];
+      for(let j=0;j<6;j++){
+        const t=j*.148+.034;
+        skin(f,j===4?panel:chalk,[a(t,.051),a(t+.135,.051),a(t+.135,.306),a(t,.306)]);
+        beam(f,nickel,a(t,.009),a(t,.98),.009);
+        for(let k=0;k<5;k++)beam(f,steel,a(t+.014*k,.099),a(t+.014*k,.208),.007);
+      }
+      skin(f,panel,[a(.893,0),a(.941,0),a(.941,.99),a(.893,.99)]);
+      beam(f,alloy,a(.023,.962),a(.971,.962),.023);
+      const p=pivot(s,-.429,.057,.897,[-.951,-.68,-.81,-1.18,-.629,-.88][style],1.369);
+      const length=[3.426,3.011,3.744,3.206,3.186,3.572][style];
+      const sweep=[-.846,.403,-.763,-.582,-1.67,-.736][style];
+      const pt=(t,q)=>[-.876+sweep*t+q*(1.817-t*1.102),s*length*t];
+      plate(p.g,coat,[pt(0,0),pt(1,0),pt(1,1),pt(0,1)],0,.148);
+      for(let j=0;j<7;j++){
+        const t=.028+j*.135;
+        plate(p.g,j%4===0?panel:highlight,[pt(t,.057),pt(t,.324),pt(t+.125,.324),pt(t+.125,.057)],0,.163);
+        const [x,z]=pt(t,.056),[u,v]=pt(t,.973);
+        for(const k of pair)beam(p.g,nickel,[x,k*.079,z],[u,k*.079,v],.012);
+      }
+      const [front,z]=pt(1,.938);
+      for(const k of pair)beam(p.g,alloy,[.849,k*.026,0],[front,k*.026,z],.061);
+      can(p.g,steel,0,0,0,.228,1.841);
+      for(let j=0;j<6;j++)can(p.g,j%2?panel:coat,-.773+j*.297,0,0,.248,.218);
+      if(style===2||style===3)plate(p.g,panel,[pt(.816,.066),pt(.94,.934),[front+.184,s*(length+.487)],[front-.29,s*(length+.476)]],0,.173);
+      if(style===5)box(p.g,steel,-.083,.081,s*.872,.646,.122,1.339);
+      hatch(base,-.377,-.092,s*.947,1.518,.423,s,chalk);
+      for(let j=0;j<5;j++)box(base,nickel,-1.153+j*.255,.458,s*.477,.219,.066,.201);
+      beam(cab,alloy,[1.514,h,s*w],[2.431,-.328,s*w*.829],.03);
+      box(base,gap,2.478,-.489,s*.157,.056,.064,.197);
+      weapon(.861,.045,s*.866,.592);
+      // Wide paired rectangular banks, tucked into the back wall.
+      for(let i=0;i<4;i++)box(base,steel,-1.184+i*.317,.511,s*.513,.175,.066,.162);
+      box(base,steel,-.232,-.147,s*.966,1.937,.139,.129);
+      can(base,nickel,.873,-.144,s*.964,.102,.374);
+      can(base,alloy,1.439,-.144,s*.964,.027,.877);
+      const d=drive(-1.265,-.039,s*.411,.228,.429);
+      if(v===0){
+        box(d,dark,-.421,0,0,.421,.44,.73);
+        for(let j=-2;j<=2;j++)box(d,j%2?hot:ice,-.637,.069*j,0,.022,.043,.661);
+      }
+    }
+    socket=[.694,.401,0];
+  }
+  function gunship(){
+    // LAAT/i troop bay is open between the aft bulkhead and sloping chin.
+    shell(base,coat,[[-2.285,.146,-.093,.391],[-1.473,.37,-.153,.77],[.697,.447,-.086,.734],[1.591,.131,-.328,.622],[2.124,-.152,-.433,.396]]);
+    shell(base,coat,[[-2.212,.101,-.127,.423],[-1.596,.246,-.693,.617],[-1.011,.137,-.824,.769],[-.834,.128,-.814,.726]]);
+    shell(base,coat,[[.509,.218,-.842,.787],[1.173,.367,-.814,.746],[2.04,-.023,-.821,.497],[2.346,-.298,-.669,.366]]);
+    shell(base,panel,[[-1.201,-.737,-.88,.739],[.509,-.731,-.903,.773],[1.644,-.712,-.861,.562]]);
+    box(base,recess,-.119,-.411,0,1.581,.746,.211);
+    for(const s of pair){
+      box(base,steel,-.167,-.642,s*.286,1.36,.196,.308);
+      box(base,redOxide,-.162,-.761,s*.759,1.589,.113,.039);
+      for(let j=0;j<6;j++){
+        box(base,dark,-.796+j*.246,-.42,s*.149,.161,.283,.111);
+        box(base,windowsLit,-.792+j*.246,-.157,s*.379,.154,.022,.044);
+      }
+      hatch(base,-1.257,-.239,s*.722,.676,.766,s);
+      box(base,stripe,-.951,-.303,s*.751,.21,.976,.048);
+      box(base,stripe,.604,-.311,s*.765,.16,.951,.081);
+      const side=mount(base,1.451,-.356,s*.641);side.rotation.y=s*.26;
+      box(side,stripe,.043,0,0,1.183,.142,.066).rotation.z=-.246;
+      can(side,redOxide,-.329,.053,s*.047,.161,.046,.161,'z');
+      can(side,coat,-.329,.053,s*.078,.11,.026,.11,'z');
+      for(let k=0;k<5;k++)box(side,steel,-.197+k*.117,-.287,s*.034,.059,.124,.034).rotation.z=.24;
+      const p=pivot(s,-.531,.359,.528,-.271,.927);
+      const span=[2.267,2.418,2.496,2.261,2.533,2.341][style];
+      const dx=[-.612,.576,-.459,-.519,-1.126,-.746][style];
+      const pos=(t,f)=>[dx*t+f*(1.928-.961*t),s*t*span];
+      function band(m,t,b,a,q,h){plate(p.g,m,[pos(t,a),pos(t,q),pos(b,q),pos(b,a)],0,h)}
+      band(coat,0,1,-.5,.5,.153);band(stripe,.061,.214,-.496,.494,.168);
+      band(stripe,.84,.95,-.493,.493,.168);band(panel,.31,.809,-.49,-.363,.164);
+      for(let j=0;j<8;j++)band(j===7?trim:nickel,.244+j*.075,.253+j*.075,-.466,.451,.176);
+      if(style===3||style===5)vertical(p.g,stripe,dx,0,s*span,[[-.461,0],[.441,0],[-.146,.617],[-.471,.597]]);
+      const turret=mount(p.g,dx*.65,0,s*span*.671);
+      orb(turret,glass,0,0,0,.337,.34,.335);
+      for(const k of pair)rim(turret,chalk,0,k*.102,0,.313,.022);
+      rim(turret,alloy,.032,0,0,.337,.017,false);
+      can(turret,nickel,.387,0,0,.069,.19);
+      can(turret,alloy,.664,0,0,.031,.488);
+      const d=drive(-.56,.781,s*.465,.281,2.724);
+      can(d,coat,1.292,0,0,.301,.424,.33);
+      can(d,redOxide,1.469,0,0,.342,.103);
+      can(d,gap,1.532,0,0,.265,.029);
+      for(let j=0;j<6;j++){
+        const y=.164*Math.cos(j*pi/3),z=.164*Math.sin(j*pi/3);
+        can(d,steel,1.561,y,z,.076,.043);
+        can(d,gap,1.586,y,z,.056,.017);
+      }
+      for(let j=0;j<4;j++)can(d,j===3?stripe:panel,-.914+j*.428,0,0,.295,.076);
+      orb(base,nickel,2.033,-.584,s*.458,.211,.204,.204);
+      weapon(2.167,-.601,s*.479,.519);
+    }
+    shell(base,panel,[[.249,.713,.163,.249],[.796,.814,.176,.352],[1.427,.421,.06,.406],[2.168,-.05,-.349,.303]]);
+    for(const [x,y,r] of [[1.661,.253,.973],[.946,.671,.886]]){
+      if(house)canopy(x,y,0,r);
+      else{
+        seats.push([x,y+.129,0,r]);
+        const p=mount(cab,x,y,0);p.rotation.z=-.433;
+        orb(p,glass,0,0,0,.549,.333,.332);
+        for(const k of pair)rim(p,coat,k*.219,0,0,.313,.03,false);
+        beam(p,nickel,[-.433,.213,0],[.433,.213,0],.018);
+      }
+    }
+    orb(base,steel,-2.253,.038,0,.159,.158,.159);
+    can(base,alloy,-2.52,.038,0,.033,.411);
+    socket=[-.641,.461,0];
+  }
+  function firespray(){
+    // The Firespray flies with the long axis vertical. The armored skirt,
+    // canopy, stabilizer pivots and chin guns all face forward along +X.
+    const skirt=mount(base,-.351,.813,0);
+    const rust=c.colors||c.paint!==8?stripe:material(0x973a2d,.48,.35);
+    const ochre=c.colors||c.paint!==8?trim:material(0xda9d43,.43,.46);
+    const hull=mount(base,0,0,0);hull.rotation.z=-pi/2;
+    for(const [x,r,len,r2,m] of [[-.355,1.314,.275,1.411,dark],[-.24,1.436,.176,1.49,nickel],[-.011,1.553,.346,1.417,rust],[.179,1.441,.185,1.27,rust],[.298,1.253,.174,1.047,dark]]){
+      can(skirt,m,x,0,0,r,len,r2,'x',48).scale.x=1.071;
+    }
+    for(let j=0;j<38;j++){
+      const p=mount(skirt,0,0,0);p.rotation.x=j*2*pi/38;
+      const edge=1.522+.102*Math.cos(p.rotation.x)**2;
+      beam(p,j%3?recess:nickel,[-.178,edge,0],[.211,edge-.171,0],.015);
+      box(p,j%5?panel:steel,-.313,edge-.119,0,.062,.066,.173);
+      if(j%4===0)box(p,amber,-.326,edge-.099,0,.037,.041,.078);
+    }
+    shell(hull,coat,[[-2.158,.158,-.364,.261,.41],[-2.028,.407,-.398,.563,.41],[-1.74,.681,-.458,.779,.427],[-1.39,.86,-.437,.902,.54],[-1.04,.936,-.431,.875,.57],
+      [-.317,.961,-.416,.676],[.351,.716,-.37,.566],[1.966,.363,-.281,.342],[2.286,.217,-.211,.261]]);
+    shell(hull,panel,[[.181,.076,-.674,.512],[1.841,.003,-.496,.368],[2.297,-.059,-.289,.221]]);
+    for(const s of pair){
+      const brow=mount(hull,-1.162,.664,s*.599);
+      brow.rotation.x=-s*.791;
+      box(brow,steel,0,0,0,.891,.072,.312);
+      for(let k=0;k<8;k++)box(brow,k===0?ochre:coat,-.368+k*.106,.042,0,.086,.04,.273);
+      rail(hull,alloy,[[-1.771,.524,s*.561],[-1.36,.771,s*.542],[-.601,.851,s*.53],[.012,.747,s*.436]],.024);
+      rail(hull,ochre,[[-1.803,.459,s*.617],[-1.329,.609,s*.724],[-1.021,.71,s*.692]],.036);
+      for(let i=0;i<4;i++)box(hull,steel,-.297+i*.141,.621-i*.054,s*.583,.063,.101,.048);
+      for(let j=0;j<6;j++)box(hull,j%2?rust:panel,.711+j*.169,.592-.043*j,s*.156,.127,.031,.171).rotation.z=-.215;
+    }
+    rim(skirt,nickel,-.49,0,0,1.228,.052,false);
+    rim(skirt,steel,-.517,0,0,1.074,.042,false);
+    for(let j=0;j<21;j++){
+      const node=mount(skirt,-.507,0,0);node.rotation.x=j*2*pi/21;
+      box(node,steel,0,1.149,0,.048,.138,.184);
+      box(node,j%4?nickel:brass,-.032,1.156,0,.049,.073,.078);
+    }
+    const cap=mount(cab,0,0,0);cap.rotation.z=-pi/2;
+    seats.push([.926,.723,0,1.442]);
+    const length=[1.151,1.134,.996,1.279,.968,1.07][house];
+    const radius=[.496,.631,.569,.532,.436,.574][house];
+    const glassMount=mount(cap,-.746,.719,0);
+    glassMount.rotation.z=.056;
+    orb(glassMount,glass,0,0,0,length,.588,radius);
+    for(const t of (house===3?[-.73,-.13,0,.629]:house===1?[-.769,.677]:[-.742,.471,.647])){
+      const q=Math.sqrt(1-t*t);
+      can(glassMount,house===2?coat:nickel,t*length,0,0,1,house===2?.128:.033).scale.set(.599*q,1,(radius+.018)*q);
+    }
+    if(house===5)sensor(cap,-1.724,.844,0,.517,1);
+    const d=drive(-.75,.863,0,.269,.477);
+    for(const s of pair){
+      const side=mount(hull,0,0,0);side.scale.z=s;
+      rail(side,ochre,[[.237,.431,.551],[1.519,.321,.415],[2.135,.174,.302]],.046);
+      vertical(side,coat,0,0,.471,[[-.62,.534],[.13,.649],[1.426,.11],[1.434,-.153],[.22,-.213]],.092);
+      hatch(side,.551,.144,.521,.607,.313,1,chalk);
+      box(side,rust,1.394,.012,.398,.149,.449,.081);
+      for(let j=0;j<6;j++)box(side,steel,1.51+j*.081,.078,.36,.038,.261,.021);
+      can(base,steel,.115,.038,s*.851,.417,.696,.413,'z',24);
+      can(base,ochre,.115,.038,s*1.143,.37,.172,.348,'z');
+      for(let j=0;j<4;j++)can(base,j%2?dark:nickel,.115,.038,s*(.754+j*.103),.424,.048,.422,'z');
+      for(let j=0;j<5;j++)box(base,steel,.53,-.11+j*.076,s*.907,.079,.042,.26);
+      const p=pivot(s,.121,.043,1.088,.02,.952);
+      const span=[1.117,1.217,1.426,1.168,1.497,1.248][style];
+      const dx=[-.164,.591,-.049,-.226,-.891,-.14][style];
+      plate(p.g,ochre,[[-.441,0],[.481,0],[dx+.523,s*span],[dx-.411,s*span]],0,.178);
+      plate(p.g,chalk,[[-.414,s*.376],[.421,s*.376],[dx+.441,s*span],[dx-.384,s*span]],0,.204);
+      for(let j=0;j<5;j++)box(p.g,nickel,dx*.698-.185+j*.103,.108,s*.719,.032,.023,.438);
+      for(const k of pair)beam(p.g,dark,[k*.409,.028,0],[dx+k*.404,.028,s*span],.043);
+      vertical(p.g,ochre,dx,0,s*span,[[-.437,-.247],[.524,-.122],[.568,.186],[-.369,style===3?.637:.21]],.103);
+      if(style===2||style===5)can(p.g,dark,dx,0,s*span*.689,.151,1.383);
+      const w=weapon(.133,-2.13,s*.294,.831);
+      can(w,dark,-.038,0,0,.149,.263,.15,'z');
+      beam(base,alloy,[.069,-1.694,s*.332],[.769,-2.029,s*.303],.032);
+      can(d,nickel,-.179,.403,s*.67,.318,.178);
+      can(d,gap,-.28,.403,s*.67,.243,.048);
+      can(d,hot,-.309,.403,s*.67,.189,.043);
+      rim(d,alloy,-.34,.403,s*.67,.249,.024,false);
+      motors.push([d,-.353,.403,s*.67,.158]);
+    }
+    box(d,dark,-.29,-.563,0,.171,.249,1.547);
+    for(let j=-5;j<=5;j++)box(d,hot,-.384,-.56,j*.131,.046,.139,.108);
+    grill(hull,1.79,.419,0,6,.299);
+    socket=[.334,1.954,0];
+  }
+  let socket=[-.72,.356,0];
+  const hullBuilders=[xWing,freighter,twinIon,destroyer,interceptor,goldBomber,deltaSeven,naboo,recon,crest,shuttle,gunship,firespray];
+  hullBuilders[id]();
   // A separate assembly lets the owner inspect the upgrade as a unit.
   if(compatiblePart(c.special,id)){
     const addon=part('special');
@@ -1055,31 +1546,6 @@ function assembleStarship(T,c,bot=null,mini=false){
       }
     }
   }
-  // Fairings and service ports on the long forward fuselages.
-  if(id===0||id===8||id===6||id===4){
-    const long=id===0;
-    for(const side of pair){
-      if(long){
-        const channel=mount(base,1.183,.026,side*.239);
-        channel.rotation.y=side*.087;
-        box(channel,steel,0,-.077,0,1.713,.059,.026);
-        for(let j=0;j<6;j++)box(channel,dark,-.53+j*.127,.008,0,.063,.096,.031);
-        can(channel,alloy,-.413,-.067,side*.025,.021,.96);
-        box(channel,trim,.367,.001,0,.117,.097,.032);
-      }
-      if(id===4||id===6){
-        const well=mount(base,-.82,.166,side*.72);
-        grill(well,.104,0,0,6,.637);
-        for(let j=0;j<4;j++)box(well,j===3?trim:steel,-.313+j*.121,.021,side*.176,.088,.037,.042);
-      }
-    }
-    if(long){
-      const track=mount(base,1.441,.197,0);track.rotation.z=-.078;
-      box(track,panel,0,0,0,1.346,.029,.134);
-      for(let j=0;j<9;j++)box(track,j%4?alloy:dark,-.568+j*.133,.018,0,.099,.009,.118);
-      box(track,amber,.621,.024,0,.035,.022,.08);
-    }
-  }
   // Cowl fasteners, recessed access hatches, conduits and paired locator lamps.
   for(const {g,type} of sections)if(type==='engine'&&g.userData.driveLength){
     const body=g.children[0].geometry.parameters;
@@ -1092,7 +1558,7 @@ function assembleStarship(T,c,bot=null,mini=false){
       can(plate,trim,-x*.96,r,.069,.014,x*.914);
     }
   }
-  if(!signature)for(const s of pair){
+  if(!internalCrew)for(const s of pair){
     const hinge=mount(base,socket[0],socket[1]-.014,socket[2]+s*.191);
     can(hinge,steel,0,0,0,.044,.312);
     for(let i=0;i<5;i++)can(hinge,i===2?trim:dark,i*.054-.108,0,0,.049,.026);
@@ -1120,7 +1586,7 @@ function assembleStarship(T,c,bot=null,mini=false){
           float rivet=1.-smoothstep(.006,.014+aa,length(min(tile,1.-tile)*vec2(1.,.55)-.038));
           diffuseColor.rgb*=.907+.119*panelVariation-(.468*edge+.43*rivet)/(1.+aa*32.);
           diffuseColor.rgb+=vec3(.058)*(1.-smoothstep(.002,.008+aa,abs(seam-.014)))/(1.+aa*32.);
-          if(${signature?'true':'false'}){
+          if(${id!==7?'true':'false'}){
             vec2 plates=uv*vec2(4.2,2.6);
             vec2 lc=fract(plates);
             float edgeDist=min(min(lc.x,1.-lc.x),min(lc.y,1.-lc.y));
@@ -1132,7 +1598,7 @@ function assembleStarship(T,c,bot=null,mini=false){
           float grit=fract(sin(dot(cell,vec3(12.993,6.125,37.829)))*4237.53);
           diffuseColor.rgb*=1.-${['0.0','0.17','0.51'][c.wear]}*(.35*grit+step(.976,grit));`);
       };
-      m.customProgramCacheKey=()=>String(c.wear);
+      m.customProgramCacheKey=()=>c.wear+'-'+(id===7);
     }
   }
   if(id===2||id===1){
@@ -1144,7 +1610,7 @@ function assembleStarship(T,c,bot=null,mini=false){
     const zone=new T.Group();ship.add(zone);
     passenger=createDroidModel(null,null,bot);
     const s=c.crew>=4?.239:.115;
-    if(signature&&c.crew<=2)zone.visible=false;
+    if(internalCrew&&c.crew<=2)zone.visible=false;
     if(c.crew===3)passenger.traverse(o=>{
       if(o.isMesh){o.material.transparent=true;o.material.opacity=.66;o.material.color.set(0x76eaff);o.material.emissive?.set(0x114466)}
     });
@@ -1201,10 +1667,10 @@ function assembleStarship(T,c,bot=null,mini=false){
   function animate(t,key='',gap=0,burn=.04,fold=0){
     for(const {g,x,y,z,type,side} of sections){
       const move=key===type?gap:0;
-      g.position.set(x-(type==='engine'?move*1.45:0),y+(['cockpit','special'].includes(type)?move*.91:0),z+(type==='guns'?move*.6*side:type==='wings'&&signature?move*.47*side:0));
+      g.position.set(x-(type==='engine'?move*1.45:0),y+(['cockpit','special'].includes(type)?move*.91:0),z+(type==='guns'?move*.6*side:type==='wings'&&id>0&&id<4?move*.47*side:0));
     }
-    for(const {set,angle,sign,y,inner} of joints){
-      const stowed=id===0||id===8?angle*.07:id===10?1.39:id===5||id===7||id===9?.82:1.08;
+    for(const {set,angle,sign,y,inner,stowed:hinge} of joints){
+      const stowed=hinge??(id===0||id===8?angle*.07:id===10?1.39:id===5||id===7||id===9?.82:1.08);
       const a=angle+(stowed-angle)*fold;
       for(const [g,span,offset] of set){
         g.rotation.x=-a*sign;
