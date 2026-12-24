@@ -11,3 +11,11 @@ The Worker stores credential digests, one encrypted packet per pair and a comple
 ## Checks
 
 From the repository root run `node --test tests/ceremony.test.js tests/canyon.test.js tests/squadron.test.mjs` using Node 24. Browser checks should use separate parent and pilot storage, with a clean test pair. Verify one-time acceptance, encrypted delivery, ship and credit collection, parent confirmation and disconnection.
+
+## Publishing a flight for everyone
+
+The default [Dad’s Squadron board](https://saber-forge.kenectchatgp-1599.chatgpt.site/#squadron) needs no invitation. Edit `sw-prototypes/forge/squadron-missions.json` on the public `prototype/saber-forge` branch. Give each new mission a unique, permanent lowercase ID, put the newest one first and increment the list's integer `revision`. Reusing an ID preserves its completion receipt. A rollback needs a new, higher revision. Never include personal details, recordings or secrets in this public file.
+
+The game checks at launch, on return and about once a minute while visible. The Worker reads only that file from GitHub. GitHub caching can add several minutes. Every published game build includes a fallback copy. The browser keeps the latest valid list, and accepted missions finish with their original rules. Mission updates do not reload the game. Other app code, ship meshes and new mechanics still need a Site deployment.
+
+A mission selects an existing planet (`city` or `desert`), a wingman hull (0–12), and a first-completion bonus (0–100 credits). Goals can be `finish`, `credits` (30), `deflect` (city only) or `time` (include an integer `time` in seconds from 60 to 600). Run `node --test tests/mission-board.test.js` before publishing.

@@ -1,0 +1,32 @@
+{
+  "revision": 1,
+  "missions": [
+    {
+      "id": "twin-suns-01",
+      "title": "Twin Suns Rescue",
+      "world": "desert",
+      "brief": "A rockslide has sealed the canyon. Lift the boulder with the Force and lead the Falcon through the jump gate.",
+      "goal": "finish",
+      "hull": 1,
+      "reward": 50
+    },
+    {
+      "id": "echo-01",
+      "title": "Echo Squadron",
+      "world": "city",
+      "brief": "Watch for incoming fire above the Temple. Wait for green, then send a bolt back at the getaway ship.",
+      "goal": "deflect",
+      "hull": 8,
+      "reward": 75
+    },
+    {
+      "id": "sunset-01",
+      "title": "Sunset Salvage",
+      "world": "desert",
+      "brief": "Fly beside the Razor Crest. Break open cargo crates and tap your droid to pull in nearby credits.",
+      "goal": "credits",
+      "hull": 9,
+      "reward": 25
+    }
+  ]
+}
