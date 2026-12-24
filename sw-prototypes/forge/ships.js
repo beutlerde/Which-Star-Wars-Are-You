@@ -1,14 +1,15 @@
 // The pilot cards use the four ship illustrations from the main app. These
 // models use a common flight axis (+X), with +Y up and engines at the stern.
 const flightDeck=[['X-wing','xwing'],['Millennium Falcon','falcon'],['TIE fighter','tiefighter'],['Star Destroyer','destroyer']];
-function buildShip(T,id,flare){
+function buildShip(T,id,flare,finish){
   const ship=new T.Group(),hull=new T.Group();
   ship.add(hull);
   const pi=Math.PI,sides=[-1,1],jets=[];
   const metal=(color,s=32)=>new T.MeshPhongMaterial({color,shininess:s,specular:0x647381});
-  const silver=metal(0xbfcbd1),white=metal(0xe0e1d9),gray=metal(0x697c8c),dark=metal(0x293744),
+  let silver=metal(0xbfcbd1),white=metal(0xe0e1d9),gray=metal(0x697c8c),dark=metal(0x293744),
     black=metal(0x080e18,6),red=metal(0xbf3424),glass=metal(0x112837,104);
-  const light=new T.MeshBasicMaterial({color:0xffdeb0}),thrust=new T.MeshBasicMaterial({color:0xb6faff});
+  let light=new T.MeshBasicMaterial({color:0xffdeb0}),thrust=new T.MeshBasicMaterial({color:0xb6faff});
+  if(finish)({silver,white,gray,dark,black,red,glass,light,thrust}=finish);
   function add(parent,geo,mat,x,y,z){
     const mesh=new T.Mesh(geo,mat);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
   }
@@ -165,6 +166,7 @@ function buildShip(T,id,flare){
       jets.push([-2.16,0,j*.762,0x7de9ff]);
     }
   }
+  if(finish)return ship;
   batchStatic(T,hull);
   for(const [x,y,z,col] of jets){
     flare(ship,col,x,y,z,.84,1.38);

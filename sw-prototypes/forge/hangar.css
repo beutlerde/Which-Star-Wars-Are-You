@@ -1,0 +1,172 @@
+#shipyard{--gap:clamp(14px,3vw,46px);min-height:550px;position:relative;overflow:hidden}
+#drydock{position:relative;isolation:isolate;flex:1;overflow:hidden;background:#020912 url(art/flight-bay.webp) center / 100% 100% no-repeat}
+#drydock:before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#010710ed,transparent 24%,transparent 70%,#050d18ee),radial-gradient(ellipse at 50% 46%,#21629546,transparent 61%)}
+#keel-shadow{position:absolute;top:79%;left:50%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#000d,#0008 55%,transparent);width:min(72%,780px);height:14%}
+#vessel{display:block;position:absolute;width:100%;height:100%;inset:0;touch-action:none;cursor:grab;outline-offset:-4px}
+#vessel:active{cursor:grabbing}
+#drydock header{top:max(16px,env(safe-area-inset-top))}
+#drydock h1{font-size:clamp(14px,1.69vw,23px);gap:9px;letter-spacing:.09em}
+#drydock h1 svg{width:32px;height:35px;display:block;transform:rotate(30deg);color:var(--ice)}
+#drydock .utilities{gap:8px}
+#drydock button{background:#05101bda;backdrop-filter:blur(7px)}
+#drydock .outline{padding:0 13px}
+#craft-label{position:absolute;top:82%;text-align:center;left:50%;transform:translate(-50%,-50%);font-size:17px;letter-spacing:.04em;pointer-events:none;text-shadow:0 2px 5px #000,0 1px 13px black;white-space:nowrap}
+#craft-label b{font:700 clamp(14px,1.4vw,21px) Orbitron,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:block}
+#hull-model{color:#ffdb9e;font-size:14px;letter-spacing:.2em;text-transform:uppercase}
+#dock-tools{bottom:max(11px,env(safe-area-inset-bottom))}
+#dock-tools .rotate-hint{font-size:15px}
+#dock-deck{flex:none}
+#dock-inner{width:min(1100px,100%);padding:0 18px max(16px,env(safe-area-inset-bottom));margin:auto}
+#craft-tabs{display:flex;border-bottom:1px solid var(--line);gap:2px}
+#craft-tabs button{min-width:0;flex:1;flex-direction:column;gap:5px;padding:11px 0 9px;color:#b5c4d8;font-size:17px;position:relative}
+#craft-tabs [aria-pressed=true]{color:var(--ice)}
+#craft-tabs [aria-pressed=true]:after{position:absolute;content:'';inset:auto 0 -1px;height:2px;background:var(--ice);box-shadow:0 0 12px #84e6ff82}
+#dock-info{display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;font-size:16px;color:#c9dbeb}
+#dock-info .outline{padding:0 12px;height:36px;color:var(--ice);font-size:16px;gap:6px}
+#dock-info .outline svg{width:17px}
+#dock-info .round{height:36px;width:36px}
+#dock-info span:has(.wheel){display:flex}
+#dock-info button:last-child:not(:first-child){margin-left:auto}
+#fittings,.ship-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.fixture{flex-direction:column;min-width:0;position:relative;border:1px solid #344256;border-radius:10px;background:radial-gradient(ellipse at 46% 36%,#1d2f44,#101925 78%);padding:6px 2px 9px;gap:3px;font-size:16px;white-space:normal;line-height:1.06}
+.fixture img{object-fit:contain;display:block;width:100%;height:clamp(59px,8.9vh,120px);filter:drop-shadow(0 4px 4px #0007)}
+.fixture[aria-pressed=true]{border-color:var(--ice);background:radial-gradient(ellipse at center,#154359,#0e2131);color:var(--ice);box-shadow:inset 0 0 13px #8bedff24}
+.fixture svg{position:absolute;right:5px;top:4px;width:16px;height:16px;display:none}
+.fixture[aria-pressed=true] svg{display:block}
+#dock-actions{display:flex;gap:12px;margin-top:12px}
+#dock-actions button{height:clamp(46px,6.4vh,65px);flex:1}
+#dock-actions .primary{flex:1.25;font-size:16px}
+#yard-modal{width:min(615px,95vw);max-height:90dvh;overflow:auto;padding:clamp(14px,4vw,26px)}
+#yard-modal .dialog-heading{justify-content:space-between}
+#yard-heading{font-size:clamp(15px,3.6vw,20px)}
+#yard-content{display:grid;gap:12px}
+#yard-content .ship-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#yard-content .primary{width:100%;height:47px;font-size:14px}
+#yard-content form .primary{margin-top:15px}
+#yard-content .yard-row{display:flex;gap:8px;align-items:center}
+.yard-row .outline{flex:1;justify-content:flex-start;min-width:0;height:72px;text-align:left;padding:0 12px}
+.yard-row .round{flex:none}
+.yard-row img{width:28%;height:95%;object-fit:contain}
+.yard-row span{white-space:normal;overflow-wrap:anywhere}
+.yard-row small{display:block;color:#bed6e6}
+.yard-row button[aria-pressed=true]{color:var(--ice);border-color:var(--ice)}
+#yard-content label{font-size:17px;letter-spacing:.04em}
+#yard-content .lacquer{display:flex;align-items:center;justify-content:space-between}
+.lacquer input[type=color]{margin:0;width:44%;height:44px;border-radius:6px;cursor:pointer;padding:2px}
+.swatches{display:flex;align-items:center;gap:2px;transform:skew(-15deg);height:clamp(59px,8.9vh,120px);width:62%}
+.swatches i{height:58%;width:28%;border:1px solid #ffffff5c;box-shadow:inset 0 6px 9px #ffffff3c,inset 0 -5px 9px #0004}
+.swatches i:first-child{width:50%;border-radius:7px 0 0 7px}
+.swatches i:last-child{width:17%;border-radius:0 7px 7px 0}
+@media(max-width:760px){
+  #drydock{background-size:150% 100%}
+  #drydock .utilities{gap:6px}
+  #drydock header{top:max(12px,env(safe-area-inset-top))}
+  #drydock h1{font-size:clamp(12px,3.31vw,18px);gap:6px}
+  #drydock h1 svg{width:25px;height:31px}
+  #drydock .round,#yard-library{width:37px;height:37px}
+  #drydock .outline{height:37px;padding:0 9px;font-size:15px;gap:6px}
+  #drydock #yard-library{font-size:0;gap:0;border-radius:50%;padding:0}
+  #dock-inner{padding:0 11px max(10px,env(safe-area-inset-bottom))}
+  #fittings{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #craft-tabs{gap:0}
+  #craft-tabs button{font-size:14px;gap:4px;padding:9px 0}
+  #craft-tabs svg{height:20px}
+  #dock-info{min-height:45px;gap:7px;font-size:15px}
+  .fixture{font-size:15px;padding:4px 1px 7px}
+  .fixture img,.swatches{height:clamp(43px,7.2dvh,72px)}
+  #dock-actions{gap:8px;margin-top:9px}
+  #dock-actions button{padding:0 6px}
+  #dock-actions .primary{font-size:14px}
+  #dock-tools .rotate-hint{display:none}
+  #craft-label{top:80%;font-size:14px}
+}
+@media(max-width:366px){
+  #drydock .utilities{gap:4px}
+  #drydock .round,#drydock #yard-library{width:33px;height:33px}
+  #dock-info{font-size:14px;gap:4px}
+  #dock-info .outline{font-size:14px;padding:0 7px}
+  #craft-tabs button{font-size:13px}
+  .fixture{font-size:14px}
+}
+@media(max-height:710px){
+  #craft-tabs button{padding:5px 0;gap:2px}
+  #dock-info{min-height:41px}
+  #dock-info .round,#dock-info .outline{height:33px}
+  #dock-tools{bottom:6px}
+  #dock-tools .rotate-hint{display:none}
+  #craft-label{top:75%}
+  #hull-model{display:none}
+  #drydock header{top:7px}
+}
+@media(max-height:560px) and (orientation:landscape) and (min-width:560px){
+  #shipyard{display:grid;min-height:310px;grid-template-columns:46% 54%}
+  #dock-inner{padding:0 8px max(6px,env(safe-area-inset-bottom))}
+  #dock-deck{display:flex;align-items:center}
+  #dock-tools .utilities{gap:3px}
+  #drydock{background-size:153% 100%}
+  #drydock h1{font-size:12px}
+  #drydock #yard-library{font-size:0;border-radius:50%;gap:0}
+  #drydock header .round,#drydock #yard-library,#dock-tools .round{height:32px;width:32px;padding:0}
+  #drydock .utilities{gap:4px}
+  #drydock header,#dock-tools{left:9px;right:9px}
+  #dock-tools #cab-view{font-size:0;gap:0;padding:0;width:34px;height:34px}
+  #craft-tabs button{font-size:13px}
+  #fittings{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .fixture{font-size:14px}
+  .fixture img,.swatches{height:clamp(42px,13dvh,76px)}
+  #dock-info{font-size:14px;gap:5px}
+  #dock-info .outline{padding-inline:7px;font-size:14px}
+  #dock-actions button{height:40px}
+}
+#shipyard.departing :is(header,#dock-tools,#craft-label,#dock-deck,#keel-shadow){opacity:0;transition:opacity .45s}
+@media(prefers-reduced-motion:no-preference){
+  #shipyard.departing #drydock{animation:departure 2.23s ease-in-out both;z-index:1}
+  @keyframes departure{
+    0%{transform:none}
+    46%,78%{transform:translateY(7%) scale(1.15)}
+    100%{transform:translateY(9%) scale(1.22);opacity:0}
+  }
+}
+#shipyard.flying :is(#drydock,#dock-deck){display:none}
+#shipyard.flying{min-height:300px}
+#sortie{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:#050c16}
+#spaceflight{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+#flight-top{position:absolute;inset:max(14px,env(safe-area-inset-top)) var(--gap) auto;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+#flight-top button{pointer-events:auto;background:#041421eb;padding:0 14px}
+#flight-stats{font-size:18px;color:#bbf2ff;text-shadow:0 1px 5px black;letter-spacing:.04em}
+#flight-panel{position:absolute;top:49%;left:50%;transform:translate(-50%,-50%);display:grid;gap:12px;text-align:center;width:min(92%,463px);max-height:calc(100% - 145px);overflow:auto;border:1px solid #5793ad;border-radius:17px;background:linear-gradient(155deg,#142a3ce8,#040d19ed);padding:clamp(15px,3vh,29px);backdrop-filter:blur(14px);box-shadow:0 18px 69px #000a}
+#flight-panel small{letter-spacing:.21em;text-transform:uppercase;color:#ffda9f;font-size:14px}
+#flight-panel h2{justify-content:center;display:block;font-size:clamp(17px,4vw,22px)}
+#flight-panel p{margin:0;color:#d5e3ee;font-size:19px;line-height:1.2;text-wrap:balance}
+#flight-panel .primary,#fire-ship{min-height:49px;font-size:14px}
+#flight-panel .courses{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#flight-panel .courses button{display:flex;flex-direction:column;gap:4px;font-size:17px;padding:7px 3px;background:linear-gradient(125deg,#203449,#101d2d);height:65px}
+#flight-panel .courses span{font-size:14px;color:#9de8ff}
+#flight-panel [aria-pressed=true]{color:var(--ice);border-color:currentColor}
+#flight-cue{position:absolute;top:max(11%,72px);left:50%;transform:translateX(-50%);text-shadow:0 1px 4px black;text-align:center;white-space:nowrap;color:#ffdda3;font-size:19px;pointer-events:none}
+#fire-ship{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding-inline:26px;touch-action:none}
+#yard-content .yard-row button[aria-pressed]{justify-content:center;white-space:normal;padding:0 4px;font-size:16px;height:46px}
+@media(max-height:560px){
+  #flight-panel{max-height:95%;width:min(65%,490px);gap:8px;top:50%}
+  #flight-panel .courses{grid-template-columns:repeat(3,1fr)}
+  #flight-panel .courses button{font-size:15px;height:52px}
+  #flight-cue{top:14px;font-size:15px}
+  #flight-stats{position:absolute;top:45px;left:50%;transform:translateX(-50%);font-size:15px}
+}
+#ship-list button:last-child svg{width:52px;height:52px;color:var(--ice);transform:rotate(27deg)}
+#ship-list img{height:min(17dvh,146px)}
+#ship-list button:last-child{justify-content:center;min-height:100px}
+#ship-list{max-height:71dvh;overflow:auto}
+#launch-status{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .departing #launch-status{display:block;position:absolute;bottom:16%;left:10%;width:80%;z-index:2;text-align:center;text-transform:uppercase;color:#b4f1ff;font:600 16px Rajdhani,sans-serif;letter-spacing:.15em;animation:clearance 2.2s both}
+  #launch-status:after{content:'';display:block;width:min(76%,290px);margin:18px auto 0;height:3px;box-shadow:0 0 16px var(--ice);background:repeating-linear-gradient(to right,var(--ice) 0 10px,transparent 10px 13px);animation:ignition 1.25s ease-in both}
+  @keyframes ignition{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+  @keyframes clearance{0%,100%{opacity:0}30%,85%{opacity:1}}
+}
+@media(max-height:560px) and (orientation:landscape) and (min-width:560px){
+  .departing #launch-status{bottom:46%;left:53%;width:43%}
+}
+
+#craft-label{max-width:94%}
+#ship-title{overflow:hidden;text-overflow:ellipsis}

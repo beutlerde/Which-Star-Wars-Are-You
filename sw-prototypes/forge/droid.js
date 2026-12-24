@@ -633,6 +633,7 @@
     }
   });
   $('practice').onclick=()=>{location.hash=pendingLesson(bot.memory)||'training'};
+  const yard=createHangar(()=>bot);
   function room(){
     const route=familyMessage.route(location.hash.slice(1))||'ceremony';
     stopSignal();
@@ -640,14 +641,15 @@
     if($('dad-dialog').open)$('dad-dialog').close();
     const inBay=['droid','droid-finish','c3po'].includes(route);
     const traveling=['dad','depot','ceremony','homeworld','trials','compassion','scouts','balance','handstand','jedi','training','oath','holocron'].includes(route);
-    story.stop();
+    story.stop();yard.stop();
     viewCanvas.tabIndex=0;viewCanvas.removeAttribute('aria-hidden');
     if(route==='c3po'){
       const [head,optic,gear,finish,shell,stripe]=droidKits[6];
       edits=null;bot={...fresh(),body:6,head,optic,gear,finish,shell,stripe,name:'C-3PO'};
     }
-    $('forge').hidden=inBay||traveling;$('bay').hidden=!inBay;
+    $('forge').hidden=inBay||traveling||route==='hangar';$('bay').hidden=!inBay;
     setHum();clearTimeout(timer);resetPose();say('');
+    if(route==='hangar'){mode='hangar';yard.open();return}
     if(traveling){
       mode='journey';
       $('guide').append(canvas);canvas.tabIndex=-1;canvas.setAttribute('aria-hidden',true);

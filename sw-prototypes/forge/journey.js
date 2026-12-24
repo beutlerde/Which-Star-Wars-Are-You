@@ -55,7 +55,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
   const worlds=journeyWorlds,voyage=$('voyage'),field=$('space-stage'),targets=$('targets');
   const routes=[
     ['ceremony','Create my Jedi','crest'],['homeworld','Homeworld','globe'],['droid','Droid Bay','head'],['depot','Droid Depot · Companions','collection'],['trials','Kyber trials','crystal'],
-    ['scouts','Choose a cave scout','head'],['forge','Saber Forge','crest'],['training','Saber training','bolt'],['balance','Boulder balance','orbit'],['handstand','Handstand','head'],['oath','Knighting','gear'],['holocron','My holocron','finish']
+    ['scouts','Choose a cave scout','head'],['forge','Saber Forge','crest'],['training','Saber training','bolt'],['balance','Boulder balance','orbit'],['handstand','Handstand','head'],['oath','Knighting','gear'],['holocron','My holocron','finish'],['hangar','Starship Hangar','ship']
   ];
   const waiters=new Set();
   let ship=0,namedBot;
@@ -232,20 +232,30 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
   }
   function identifyShip(){
     const el=$('ship-choice');
-    el.innerHTML=icon('orbit')+flightDeck[ship][0]+icon('next');
-    el.setAttribute('aria-label','Choose ship. Flying the '+flightDeck[ship][0]);
-    [...$('ship-list').children].forEach((row,i)=>row.setAttribute('aria-pressed',String(i===ship)));
+    const name=hangarData.assigned?hullCatalog[hangarData.craft.hull][0]:flightDeck[ship][0];
+    el.innerHTML=icon('orbit')+name+icon('next');
+    el.setAttribute('aria-label','Choose ship. Flying the '+name);
+    [...$('ship-list').children].forEach((row,i)=>row.setAttribute('aria-pressed',String(i===(hangarData.assigned?flightDeck.length:ship))));
   }
   flightDeck.forEach(([name,file],i)=>{
     const b=button($('ship-list'),name,()=>{
+      hangarData.assigned=false;persistHangar();q.custom=null;
       $('ships').close();ship=q.ship=i;identifyShip();engine.show('sky',q);
       try{localStorage.setItem('sw_ship',String(i))}catch{}
       tone(84,290,.54,.068,'triangle');
     },'planet');
     const img=new Image();img.alt='';img.src=asset('art/ship-'+file+'.webp');b.prepend(img);
   });
-  identifyShip();
-  $('ship-choice').onclick=()=>$('ships').showModal();
+  const customRow=button($('ship-list'),'My hangar ship',()=>{
+    $('ships').close();hangarData.assigned=true;persistHangar();q.custom=hangarData.craft;
+    identifyShip();engine.show('sky',q);
+  },'planet');
+  const customImage=new Image();customImage.alt='';customRow.prepend(customImage);
+  button($('ship-list'),'Starship Hangar',()=>{$('ships').close();go('hangar')},'planet','ship');
+  $('ship-choice').onclick=()=>{
+    customImage.src=shipPicture(hangarData.craft);
+    $('ships').showModal();
+  };
   $('close-kyber').onclick=()=>$('kyber-picker').close();
   $('close-ships').onclick=()=>$('ships').close();
   $('prev-world').onclick=()=>choose(q.world-1);
@@ -801,7 +811,8 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     if(memory.knighted){
       if(memory.note)$('speaker').textContent='A message from Dad';
       react('spin',false);melody([1,1.5,2,2.5,3,4],146.83,245);
-      primary('Save keepsake',()=>keepsake(bot,home,name),'save');
+      primary('Starship Hangar',()=>go('hangar'),'ship');
+      secondary('Save keepsake',()=>keepsake(bot,home,name));
       if(navigator.share&&navigator.canShare)secondary('Share keepsake',()=>keepsake(bot,home,name,true));
     }else primary('Continue',()=>{
       if(pendingLesson(memory))return go(pendingLesson(memory));
@@ -809,7 +820,7 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
       if(memory.level!==4)return go('trials');
       fitCrystal(memory.gem);go('forge');
     });
-    if(!memory.knighted||!navigator.share||!navigator.canShare)secondary('Kyber trials',()=>go('trials'));
+    if(!memory.knighted)secondary('Kyber trials',()=>go('trials'));
     hint=()=>{
       if(memory.note){speak('“'+memory.note+'”');$('speaker').textContent='A message from Dad'}
       else speak(memory.rescued?'I remember the day we saved '+(scoutNames[memory.scout]||'Tavi')+' together on '+home+'.':'Our story started on '+home+'.');
@@ -868,7 +879,8 @@ function createJourney({getBot,land,pair,react,fitCrystal}){
     if(q.intro)hash='jedi';
     const lesson=pendingLesson(memory);
     if(hash==='homeworld'){
-      choose(bot.world,true);
+      q.custom=hangarData.assigned?hangarData.craft:null;
+      identifyShip();choose(bot.world,true);
     }else if(hash==='trials')trials();
     else if(hash==='handstand'){
       q.handstand=true;q.lean=0;

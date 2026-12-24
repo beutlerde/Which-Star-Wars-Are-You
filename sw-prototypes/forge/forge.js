@@ -1,6 +1,11 @@
 function asset(path){return path}
 const $ = id => document.getElementById(id);
 const icons = {
+  ship:'<path d="m12 2 3 10 7 6v2l-9-3v4h-2v-4l-9 3v-2l7-6zM7 10v4m10-4v4M12 8v4"/>',
+  wings:'<path d="M2 5l8 4v10l-8-8zM22 5l-8 4v10l8-8zM2 8l8 5m12-5-8 5"/>',
+  cockpit:'<path d="m2 16 2-8 4-4h8l4 4 2 8-4 4H6zM10 4 8 15m6-11 2 11M3 17l5-2h8l5 2"/>',
+  drive:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 3v4m9 5h-4M7 12H3m9 9v-4"/>',
+  coat:'<path d="M12 3a9 9 0 0 0 0 18c3 0 1-3 3-5s6 1 6-4a9 9 0 0 0-9-9Z"/><circle cx="8" cy="9" r="1"/><circle cx="13" cy="7" r="1"/><circle cx="17" cy="11" r="1"/><circle cx="7" cy="14" r="1"/>',
   undo:'<path d="M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7"/>',
   redo:'<path d="m15 5 6 6-6 6m6-6H10a7 7 0 0 0-7 7"/>',
   revert:'<path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.9 8M12 7v5l3 2"/>',
@@ -106,7 +111,7 @@ function setHum() {
 }
 function soundIcon(){
   const label=muted?'Enable sound':'Mute sound';
-  for(const btn of [$('sound'),$('bot-sound'),$('voyage-sound')]){
+  for(const btn of [$('sound'),$('bot-sound'),$('voyage-sound'),$('yard-sound')]){
     btn.innerHTML=icon(muted?'mute':'sound');
     btn.title=label;
     btn.setAttribute('aria-label',label);

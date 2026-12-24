@@ -5,10 +5,12 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const root = resolve(__dirname, '../sw-prototypes/forge');
-const code = ['catalog.js', 'rewards.js', 'journey.js', 'challenges.js', 'ships.js', 'droid-model.js'].map(file => readFileSync(resolve(root, file), 'utf8')).join('\n');
+const code = ['catalog.js', 'rewards.js', 'journey.js', 'challenges.js', 'ships.js', 'droid-model.js', 'model.js', 'starcraft.js', 'flight.js', 'hangar.js'].map(file => readFileSync(resolve(root, file), 'utf8')).join('\n');
 const { journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
+  hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
   droidDesign, droidEdits, factoryDesign, pendingLesson, forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts } = vm.runInNewContext(
   code + `\n({ journeyWorlds, templeFor, beaconColors, crystals, personality, welcome,
+  hullCatalog, shipParts, shipColors, shipPart, readStarship, newStarship, assembleStarship, loadHangar, flightRules, flightLessons,
   droidDesign, droidEdits, factoryDesign, pendingLesson, forceLift, dadCode, readDadCode, makeJourneyProfile, trialRules, jediLevel, wardrobe, ringSolution, turnRings, scrambleRings, echoPattern, practiceRules, maxTrainingTier, flightDeck, droidKits, droidMounts })`,
   { asset: path => path }
 );
@@ -286,4 +288,77 @@ test('training only resumes at a known lesson and accepts older saved adventures
   for (const save of [undefined, { trained: true }, { lesson: 'dad' }, { lesson: null }, { lesson: ['oath'] }]) {
     assert.equal(pendingLesson(save), null);
   }
+});
+
+test('the hangar carries the homeworld fleet and a preview for every selectable part', () => {
+  assert.equal(hullCatalog.length, 13);
+  assert.equal(new Set(shipParts.hull).size, hullCatalog.length);
+  flightDeck.forEach(([name], index) => assert.equal(hullCatalog[index][0], name));
+  for (const [key, choices] of Object.entries(shipParts)) {
+    choices.forEach((label, i) => {
+      if (key !== 'paint') assert.ok(statSync(resolve(root, 'art/yard-' + key + i + '.webp')).size, label);
+      const fitted = shipPart(newStarship(), key, i);
+      assert.equal(readStarship(fitted)[key], i, label);
+      assert.ok(shipColors(fitted).every(color => /^#[0-9a-f]{6}$/i.test(color)));
+    });
+  }
+});
+
+test('ship customization preserves undo history and filters broken local saves', () => {
+  const basic = newStarship();
+  const royal = shipPart(basic, 'hull', 7);
+  assert.equal(basic.hull, 0);
+  assert.equal(royal.paint, hullCatalog[7][2]);
+  const colors = ['#000000', '#112233', '#445566', '#abcdef'];
+  const painted = { ...royal, colors, seat: 1, ornament: 2 };
+  const tuned = shipPart(painted, 'engine', 3);
+  assert.deepEqual(Array.from(shipColors(tuned).slice(0, 3)), colors.slice(0, 3));
+  assert.notEqual(shipColors(tuned)[3], colors[3]);
+  assert.equal(shipPart(tuned, 'paint', 0).colors, null);
+  assert.equal(readStarship({ ...tuned, colors: ['red'] }).colors, null);
+  for (const value of [-1, 0.5, 17, '2', NaN]) assert.equal(readStarship({ ...basic, hull: value }), null);
+  const data = loadHangar({ getItem: () => JSON.stringify({
+    craft: tuned, records: [999, -4, '3'], assigned: true,
+    fleet: [null, { name: 'Comet', craft: painted, image: 'https://example.com' }, { name: '  ', craft: basic }]
+  }) });
+  assert.equal(data.craft.ornament, 2);
+  assert.equal(data.craft.seat, 1);
+  assert.equal(data.fleet.length, 1);
+  assert.equal(data.fleet[0].image, null);
+  assert.equal(data.fleet[0].craft.colors[3], colors[3]);
+  assert.deepEqual(Array.from(data.records), [99, 0, 0, 0, 0, 0]);
+  assert.deepEqual(loadHangar({ getItem() { throw Error('blocked'); } }).craft, basic);
+});
+
+test('all 13 hangar hulls assemble into finite 3D models with movable parts and live engine mounts', () => {
+  const T = vm.runInNewContext(readFileSync(resolve(root, 'vendor/three.min.js'), 'utf8') + '\n;THREE');
+  hullCatalog.forEach(([name], hull) => {
+    for (const i of [0, (hull % 5) + 1]) {
+      const craft = { ...newStarship(hull), wings: i, engine: i, guns: i, cockpit: i };
+      const model = assembleStarship(T, craft, null, true);
+      assert.ok(model.motors.length > 0, name);
+      for (const fold of [0, 1]) {
+        model.animate(0.5, 'wings', 0.25, 0.9, fold);
+        const bounds = new T.Box3().setFromObject(model.ship, true);
+        assert.ok(!bounds.isEmpty(), name);
+        assert.ok(bounds.getSize(new T.Vector3()).toArray().every(n => n > 0 && Number.isFinite(n)), name);
+      }
+    }
+  });
+});
+
+test('each of six flight lessons gets harder to rank 12 with optional assistance and shields', () => {
+  assert.equal(flightLessons.length, 6);
+  flightLessons.forEach(([name], i) => {
+    for (let wins = 0; wins < 11; wins++) {
+      const a = flightRules(i, wins);
+      const b = flightRules(i, wins + 1);
+      assert.equal(a.rank, wins + 1);
+      assert.ok(b.interval < a.interval && b.aim < a.aim && b.hold > a.hold && b.count >= a.count, name);
+      const assisted = flightRules(i, wins, true, true);
+      assert.ok(assisted.interval > a.interval && assisted.aim > a.aim);
+      assert.equal(assisted.shields, a.shields + 1);
+    }
+    assert.deepEqual(flightRules(i, 11), flightRules(i, 100));
+  });
 });

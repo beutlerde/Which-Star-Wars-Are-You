@@ -84,18 +84,20 @@ function droidLift(body){
   return [9,28].includes(body)?.398:body===10?.217:body===13?.09:0;
 }
 
-function createDroidModel(canvas,invalidate){
+function createDroidModel(canvas,invalidate,passenger){
   const T=THREE;
-  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
-  if(!context)return createFlatDroid(canvas,null,invalidate);
-  const engine=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
-  engine.setPixelRatio(Math.min(2,devicePixelRatio||1));
-  engine.toneMapping=T.ACESFilmicToneMapping;
-  engine.toneMappingExposure=1.15;
+  const context=canvas?.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
+  if(!context&&!passenger)return createFlatDroid(canvas,null,invalidate);
+  const engine=context&&new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
+  if(engine){
+    engine.setPixelRatio(Math.min(2,devicePixelRatio||1));
+    engine.toneMapping=T.ACESFilmicToneMapping;
+    engine.toneMappingExposure=1.15;
+  }
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.1,70);
   camera.position.set(0,.36,10);
   camera.lookAt(0,0,0);
-  lightWorkshop(T,scene,engine);
+  if(engine)lightWorkshop(T,scene,engine);
   scene.add(new T.HemisphereLight(0xe0efff,0xa58276,.85));
   const rim=new T.DirectionalLight(0xffc292,2.2);
   rim.position.set(-3,3,-4);scene.add(rim);
@@ -1460,6 +1462,11 @@ function createDroidModel(canvas,invalidate){
       const d=(fitting?swap:0)+extend+assembly*({body:.32,head:.514,gear:1.017,optic:1.026}[key]);
       joint.userData.unit.position.set(0,key==='body'?-d:key==='optic'?0:d,key==='optic'?d:0);
     }
+  }
+
+  if(passenger){
+    update(passenger);positionDroid(droidPortrait(passenger));
+    return root;
   }
 
   // Use the existing renderer and the assembled meshes. Paint a row of small

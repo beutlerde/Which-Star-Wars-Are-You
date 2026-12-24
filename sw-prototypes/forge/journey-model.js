@@ -171,7 +171,12 @@ function createJourneyStage(canvas){
       }
     }
     const moon=mesh(system,new T.IcosahedronGeometry(.235,3),0x958b87);
-    const craft=arrival?group(root):buildShip(T,state.ship,flare);
+    const custom=!arrival&&state.custom?assembleStarship(T,state.custom,null,true):null;
+    const craft=arrival?group(root):custom?.ship||buildShip(T,state.ship,flare);
+    if(custom){
+      const glow=shipColors(state.custom)[3];
+      for(const [engine,x,y,z,r] of custom.motors)flare(engine,glow,x,y,z,r*3,.88);
+    }
     root.add(craft);
     const projection=group(root);
     if(arrival){
@@ -202,7 +207,8 @@ function createJourneyStage(canvas){
       // Bank in the foreground, head for the horizon, then drop through
       // the atmosphere with the pilot on landing.
       const fly=state.flight,phase=t*.42,side=Math.sin(phase-1.06);
-      const facing=state.ship===2?-1.145:state.ship===3?-.352:-.581;
+      const id=state.custom?.hull??state.ship;
+      const facing=id===2?-1.145:id===3?-.352:-.581;
       craft.position.set((Math.min(4.3,cam.right-1.23)*side)*(1-fly)+fly*1.27,
         (-1.653-.271*Math.cos(phase*2))*(1-fly)+.79*fly,4.8);
       craft.rotation.set(.46+.173*Math.sin(phase*1.5),facing+.37*Math.sin(phase)+fly*2.15,
@@ -552,9 +558,9 @@ function createJourneyStage(canvas){
       if(img.naturalWidth)c.drawImage(img,-r,-r,2*r,2*r);
       c.restore();
       if(kind==='sky'){
-        const file='art/ship-'+flightDeck[state.ship][1]+'.webp';
+        const file=state.custom?shipPicture(state.custom):asset('art/ship-'+flightDeck[state.ship][1]+'.webp');
         if(!images.has(file)){
-          const ship=new Image();ship.onload=cue;ship.src=asset(file);images.set(file,ship);
+          const ship=new Image();ship.onload=cue;ship.src=file;images.set(file,ship);
         }
         const ship=images.get(file);
         if(ship.naturalWidth)c.drawImage(ship,-1.45+1.54*Math.sin(.42*t-1.06),.407,2.83,2.83);

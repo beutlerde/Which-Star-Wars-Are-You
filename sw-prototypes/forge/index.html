@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2381eaff' d='M12 0l2 5-2 12-2-12ZM2 5l6 5 3 7-6-5zm20 0-6 5-3 7 6-5zM1 11l10 8 1 5-8-8zm22 0-10 8-1 5 8-8Z'/%3E%3C/svg%3E">
   <title>Saber Forge | The Jedi Ceremony</title>
   <link rel="stylesheet" href="forge.css">
+  <link rel="stylesheet" href="hangar.css">
 </head>
 <body>
   <main id="forge" hidden>
@@ -170,6 +171,61 @@
       </div>
     </section>
   </main>
+  <main id="shipyard" hidden>
+    <section id="drydock" aria-label="Starship workbench">
+      <div id="keel-shadow"></div>
+      <canvas id="vessel" tabindex="0" aria-label="Your ship. Drag to turn it or pinch to zoom. Arrow keys rotate."></canvas>
+      <header>
+        <h1><span data-icon="ship"></span>Starship Hangar</h1>
+        <div class="utilities">
+          <button id="yard-sound" class="round" aria-label="Mute sound"></button>
+          <button id="yard-library" class="outline" aria-label="My ships"><span data-icon="collection"></span>My ships</button>
+          <button id="yard-chapters" class="round" aria-label="Chapters" data-icon="grid"></button>
+        </div>
+      </header>
+      <div id="craft-label"><span id="hull-model"></span><b id="ship-title"></b></div>
+      <div class="view-tools" id="dock-tools">
+        <div class="utilities">
+          <button class="round" id="undo-ship" aria-label="Undo" data-icon="undo"></button>
+          <button class="round" id="redo-ship" aria-label="Redo" data-icon="redo"></button>
+          <button class="round" id="reset-ship" aria-label="Restore factory design" data-icon="revert"></button>
+        </div>
+        <span class="rotate-hint"><span data-icon="orbit"></span>Drag to rotate</span>
+        <div class="utilities">
+          <button class="outline" id="cab-view"><span data-icon="cockpit"></span>Inside</button>
+          <button class="round" id="zoom-ship" aria-label="Zoom in" data-icon="magnify"></button>
+          <button class="round" id="align-ship" aria-label="Center ship" data-icon="focus"></button>
+        </div>
+      </div>
+    </section>
+    <section class="deck" id="dock-deck" aria-label="Ship components">
+      <div id="dock-inner">
+        <div id="craft-tabs" role="group" aria-label="Select a part"></div>
+        <div id="dock-info"></div>
+        <div id="fittings" role="group" aria-label="Parts"></div>
+        <div id="dock-actions">
+          <button id="save-ship" class="outline"><span data-icon="save"></span>Save ship</button>
+          <button id="take-off" class="primary"><span data-icon="ship"></span>Launch</button>
+        </div>
+      </div>
+    </section>
+    <div id="launch-status" role="status"></div>
+    <section id="sortie" hidden aria-label="Flight training">
+      <canvas id="spaceflight" tabindex="0" aria-label="Drag to steer your ship or use the arrow keys"></canvas>
+      <div id="flight-top">
+        <button class="outline" id="back-dock">Hangar</button>
+        <div id="flight-stats" aria-live="polite"></div>
+        <button class="outline" id="flight-pause">Pause</button>
+      </div>
+      <div id="flight-panel"></div>
+      <div id="flight-cue" role="status"></div>
+      <button id="fire-ship" class="primary" hidden>Fire</button>
+    </section>
+  </main>
+  <dialog id="yard-modal" aria-labelledby="yard-heading">
+    <div class="dialog-heading"><h2 id="yard-heading"></h2><button id="close-yard" aria-label="Close" class="round" data-icon="close"></button></div>
+    <div id="yard-content"></div>
+  </dialog>
   <main id="voyage" hidden>
     <header>
       <h1><span data-icon="crest"></span>The Ceremony</h1>
@@ -344,6 +400,9 @@
   <script src="challenges.js"></script>
   <script src="messages.js"></script>
   <script src="journey.js"></script>
+  <script src="starcraft.js"></script>
+  <script src="flight.js"></script>
+  <script src="hangar.js"></script>
   <script src="droid.js"></script>
 </body>
 </html>
